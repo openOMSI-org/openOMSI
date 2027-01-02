@@ -165,7 +165,7 @@ Admins change it while the server runs with `passengers <factor>`. Nobody alread
 |---|---|---|
 | `port` | `27015` | UDP port of the session. The same number on TCP carries the mods and players' buses. |
 | `web_port` | `27025` | TCP port of the web gateway: status, icon, WebSocket players, web panel. If it is taken, the server picks another and logs which. |
-| `max_players` | `16` | Player limit, 1 to 64. |
+| `max_players` | `16` | Player limit, 1 to 64. At most 8 players load at the same time, 6 of them from one internet address; the next ones wait and come in by themselves. |
 | `max_ping` | `0` | Highest ping in ms, 100 to 5000. Who stays above it for `max_ping_secs` seconds is sent away, and may come back ([below](#ping)). `0`: nobody is. |
 | `max_ping_secs` | `20` | How many seconds on end a player may be above `max_ping`, 5 to 600. Halfway they get a warning. |
 | `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. If the address does not answer, the server prints a backup one (`https://p-….openomsi.net`), where the web panel does not work. |
@@ -215,7 +215,7 @@ The address is shown to whoever asks the server's status.
 | `share_maps` | `0` | With `mod_sharing = 1`: a player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
-| `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
+| `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. The audit log notes a player's moves once in 10 minutes, an admin's each time. |
 | `plugins` | empty | Plugins of the openOMSI plugin catalog the server suggests, by their catalog ids, separated by `;` ([below](#suggested-plugins)). |
 
 #### Allowed buses
@@ -330,6 +330,9 @@ With `mod_sharing = 0`, buses stay with their players: the server takes no playe
 - A refused bus is deleted and not taken again. You can approve it later; its player's game then sends it anew the next time they join.
 - Your word is for that version of the bus: with one file changed it is another, and waits again. It holds after a restart (`vehicles/approvals.json` in the server's mod store). Buses kept by an earlier version wait too.
 - A bus the server has itself, file for file, needs no approval.
+- At most 2000 buses wait for your word. One more takes the place of the one unused longest, whose player's game sends it anew the next time they join. An approved bus never goes for this.
+
+**Limits.** All of a bus's files together may come to 16 GB. Files of a bus that was never sent to its end go after 6 hours. The server serves 160 file connections at once; one address gets up to 128 of them, so a school or a family can play behind one line. A game that finds no place tries again by itself.
 
 **Your own mods on a server without Steam.** The server cannot tell which files of a copied OMSI 2 are paid, so it passes nothing on from that folder, the map included. Put the mods you want to pass on into a content folder of their own.
 
@@ -367,7 +370,7 @@ The **Administration** menu shows your role, the clock and the weather, and has:
 - **Stop administering** ends your rights.
 
 The menu asks the server every 3 seconds at most while it is open. A server older than the game shows **Full list of commands (older menu)...**.
-Rights end when you leave or when you talk from another address.
+Rights end when you leave, when you talk from another address, and when your game is started again.
 
 > **Note:** A game from before the roles, given the moderator password, shows the admin's old menu. The server still refuses the world's actions, but that game does not show the refusal. Moderators should use a current game.
 
@@ -611,7 +614,7 @@ The web port (`web_port`, also behind the tunnel) answers:
 |---|---|
 | `GET /` | A small page with the name, message, map and players. |
 | `GET /status` | JSON: `name`, `motd`, `map`, `players`, `max_players`, `version`, `date`, `time`, `weather`, `protocol`, `vehicles`, the announced fleet, `plugins` (the suggested catalog ids, when there are any), and `world` (AI cars, buses, parked cars, people walking, waiting and aboard, traffic and passenger density). |
-| `GET /mods` | JSON: `sharing`, `map`, `buses`, `parts` and `traffic`, each mod with `path`, `share` (a player who lacks it can get it), `bytes`, `author` and `link`. `ready` is `false` until what the map uses has been looked up. No player is named. |
+| `GET /mods` | JSON: `sharing`, `map`, `buses` (the players' buses), `vehicles` (the server's own list), `parts`, `traffic` and `sounds`, each mod with `path`, `share` (a player who lacks it can get it), `bytes`, `author`, `link` and, once it is worked out, `hash` (which version of the folder the server has). `ready` is `false` until what the map uses has been looked up, `hashes_ready` until the folders have been compared. No player is named. |
 | `GET /icon.png` | The server icon. |
 | `GET /players` | Only with `share_positions = 1`, else `404`. |
 | `GET /buses` | Only with `share_ai = 1`, else `404`. |
@@ -659,6 +662,9 @@ The address is the one a proxy or tunnel on this machine forwards: the last `X-F
 
 With Cloudflare's proxy in front of a proxy of yours, the last `X-Forwarded-For` is a Cloudflare edge, and players would share a few addresses (16 connections each at most). Set `gateway_proxy_header = cf-connecting-ip` then, and only then.
 
+The web port serves `max_players` players and 16 requests at once, and answers `503` to more. Four further places are for requests made on this machine itself, through no proxy or tunnel, so a tool there still reads `/status` and the admin API. Of one address, at most 8 WebSockets may wait longer than two minutes without their player being in the session.
+A request whose header lines are longer than 16 KB is answered `431`.
+
 The same gateway and tunnel also open for a player hosting by code. A joining game that cannot reach the code's addresses joins through the tunnel.
 
 ## Running as a service
@@ -668,7 +674,7 @@ The start scripts `start.sh` and `start.cmd` are meant for services: they ask no
 ### Linux (systemd)
 
 1. Create a user for the server, for example `openomsi`, and unpack the server into `/opt/openomsi-server`.
-2. Run it once by hand to write `server.cfg`, then edit it.
+2. Run it once by hand to write `server.cfg`, then edit it. It holds the passwords: keep it to the server's user with `sudo chown openomsi server.cfg && sudo chmod 600 server.cfg`. The server keeps these permissions when it changes the file.
 3. Create `/etc/systemd/system/openomsi-server.service`:
 
 ```ini

@@ -32,7 +32,7 @@ struct LineLists: Sendable {
         for l in lines {
             for tour in l.tours {
                 var seen = Set<String>()
-                for trip in tour.trips where !isDepotRun(trip) {
+                for trip in tour.trips where !isDepotRun(trip) && !trip.shown.isEmpty {
                     let name = trip.shown
                     if seen.insert(name).inserted {
                         var own = tour

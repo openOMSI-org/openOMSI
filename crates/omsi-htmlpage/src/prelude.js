@@ -8,6 +8,21 @@
   const kebab = (s) => s.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
   const camel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   const cache = new Map();
+  const MAX_TEXT = 4194304;
+  function limitText(name, length) {
+    const text = String.prototype, build = text[name], run = Reflect.apply;
+    const limited = {
+      [name](n, ...rest) {
+        n = +n;
+        if (length(this, n) > MAX_TEXT) throw new RangeError(name + ': text too long');
+        return run(build, this, [n, ...rest]);
+      },
+    };
+    Object.defineProperty(text, name, { value: limited[name], writable: true, configurable: true });
+  }
+  limitText('padStart', (_, n) => n);
+  limitText('padEnd', (_, n) => n);
+  limitText('repeat', (s, n) => String(s).length * n);
 
   // ---------------------------------------------------------------- events
   class Event {

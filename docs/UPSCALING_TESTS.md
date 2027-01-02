@@ -26,7 +26,7 @@ Every further result counts, a failure as much as a success.
 
 ### Steps for each run
 
-1. In **Settings → Graphics**, set **Upscaling**, **Upscaling quality** and **Graphics API** as the run's row says.
+1. In **Settings → Advanced → Graphics**, set **Upscaling**, **Upscaling quality** and **Graphics API** as the run's row says.
 2. Start the game anew.
 3. Drive for a minute: at a stop, past other traffic, through rain if possible.
 4. Take a screenshot.

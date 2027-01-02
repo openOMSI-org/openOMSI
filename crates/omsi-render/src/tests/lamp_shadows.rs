@@ -392,6 +392,7 @@ fn a_handrail_in_the_players_saloon_shades_the_floor_from_its_lamp() {
             cam_rel: Vec3::new(0.0, 0.0, 3.2),
             view_proj: None,
             vehicle: lighting.inside.as_ref().map(|b| (b, None)),
+            glass: None,
             level: 2,
         },
         true,
@@ -416,6 +417,35 @@ fn a_handrail_in_the_players_saloon_shades_the_floor_from_its_lamp() {
     assert!(
         behind * 1.15 < beside,
         "the pole's shadow darkens the floor behind it: {behind} against {beside}"
+    );
+}
+
+/// The Apache Vip V's box ends 1.15 m behind its headlights (#5708).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn headlamps_ahead_of_a_short_declared_box_are_still_the_players() {
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    scene.lights = vec![PointLight {
+        position: DVec3::new(0.0, 5.6, 0.97),
+        radius: 50.0,
+        intensity: 400.0,
+        direction: Vec3::new(0.0, 1.0, -0.3),
+        beam: 1.0,
+        mode: LightMode::Enhanced,
+        ..Default::default()
+    }];
+    let declared = (DVec3::ZERO, 0.0, [2.57, 11.2, 2.9, 0.0, -1.15, 1.89]);
+    let eye = LightEye {
+        vehicle: Some((&declared, None)),
+        glass: Some([2.57, 12.1, 2.9, 0.0, -0.7, 1.89]),
+        ..LightEye::at(Vec3::new(0.0, 4.0, 2.0))
+    };
+    let (_, tiles) = renderer.prepare_lights(&mut scene, &eye, true, true);
+    let own = tiles.iter().find_map(|t| t.own).expect("the player's map");
+    assert!(
+        own.contains(Vec3::new(0.0, 5.2, 1.5), 0.05),
+        "the dashboard"
     );
 }
 

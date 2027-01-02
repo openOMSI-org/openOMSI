@@ -29,6 +29,12 @@ pub(crate) struct Interp {
     pub(crate) triggers: Vec<String>,
     pub(crate) steps: u32,
     pub(crate) depth: u32,
+    /// Bytes the scripts have stored since the last `tidy`: what a text grows by, not its copies.
+    pub(crate) built: usize,
+    /// Bytes of the texts they have copied meanwhile.
+    pub(crate) copied: u64,
+    /// The page holds or copies too much: its scripts rest until the game starts it again.
+    pub(crate) full: bool,
     /// Listeners by (element, event name): `onclick = f` and `addEventListener("click", f)`.
     pub(crate) handlers: HashMap<(usize, String), Vec<Val>>,
     pub(crate) timers: Vec<Timer>,
@@ -117,6 +123,9 @@ impl Interp {
             triggers: Vec::new(),
             steps: 0,
             depth: 0,
+            built: 0,
+            copied: 0,
+            full: false,
             handlers: HashMap::new(),
             timers: Vec::new(),
             next_timer: 0,
@@ -226,17 +235,17 @@ impl Interp {
         self.window.lock().unwrap().get(name).cloned()
     }
 
-    pub(crate) fn assign_var(&self, env: &Env, name: &str, v: Val) {
+    /// Gives back what the variable held.
+    pub(crate) fn assign_var(&self, env: &Env, name: &str, v: Val) -> Option<Val> {
         let mut cur = Some(env.clone());
         while let Some(e) = cur {
             let mut g = e.lock().unwrap();
             if g.vars.contains_key(name) {
-                g.vars.insert(name.to_string(), v);
-                return;
+                return g.vars.insert(name.to_string(), v);
             }
             cur = g.parent.clone();
         }
-        self.global.lock().unwrap().vars.insert(name.to_string(), v);
+        self.global.lock().unwrap().vars.insert(name.to_string(), v)
     }
 
     pub(crate) fn tick(&mut self) -> Result<(), String> {
@@ -246,6 +255,65 @@ impl Interp {
         } else {
             Ok(())
         }
+    }
+
+    pub(crate) fn charge(&mut self, bytes: usize) -> Result<(), String> {
+        self.built = self.built.saturating_add(bytes);
+        if self.built > BUILD_LIMIT {
+            Err("script built too much".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn charge_text(&mut self, v: &Val) -> Result<(), String> {
+        match v {
+            Val::Str(s) if s.len() > MAX_TEXT => Err("text too long".into()),
+            Val::Str(s) => self.charge(s.len()),
+            _ => Ok(()),
+        }
+    }
+
+    fn charge_copy(&mut self, v: &Val) -> Result<(), String> {
+        let Val::Str(s) = v else { return Ok(()) };
+        self.copied += s.len() as u64;
+        if s.len() > MAX_TEXT {
+            Err("text too long".into())
+        } else if self.copied > COPY_LIMIT {
+            if !self.full {
+                self.full = true;
+                log::warn!("htmltexture: the page copies too much, its scripts are stopped");
+            }
+            Err("script copied too much".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn charge_growth(&mut self, before: usize, v: &Val) -> Result<(), String> {
+        self.charge(text_len(v).saturating_sub(before))
+    }
+
+    fn eval_stored(&mut self, e: &Expr, env: &Env) -> Result<Val, String> {
+        let v = self.eval(e, env)?;
+        self.charge_text(&v)?;
+        Ok(v)
+    }
+
+    /// What a built-in function gave back: a list is always a new one.
+    fn charge_result(&mut self, v: &Val) -> Result<(), String> {
+        match v {
+            Val::Arr(a) => self.charge(list_bytes(&a.lock().unwrap())),
+            v => self.charge_text(v),
+        }
+    }
+
+    /// Lists handed over where a text is wanted are written out as one.
+    fn charge_lists_as_text(&mut self, vals: &[Val]) -> Result<(), String> {
+        for v in vals.iter().filter(|v| matches!(v, Val::Arr(_))) {
+            self.charge(to_str(v).len())?;
+        }
+        Ok(())
     }
 
     pub(crate) fn exec_block(&mut self, stmts: &[Stmt], env: &Env) -> Result<Flow, String> {
@@ -276,7 +344,7 @@ impl Interp {
             Stmt::Var(decls) => {
                 for (n, init) in decls {
                     let v = match init {
-                        Some(e) => self.eval(e, env)?,
+                        Some(e) => self.eval_stored(e, env)?,
                         None => Val::Undef,
                     };
                     env.lock().unwrap().vars.insert(n.clone(), v);
@@ -337,7 +405,7 @@ impl Interp {
 
     pub(crate) fn eval(&mut self, e: &Expr, env: &Env) -> Result<Val, String> {
         self.tick()?;
-        Ok(match e {
+        let v = match e {
             Expr::Num(n) => Val::Num(*n),
             Expr::Str(s) => Val::Str(s.clone()),
             Expr::Bool(b) => Val::Bool(*b),
@@ -351,14 +419,14 @@ impl Interp {
             Expr::Obj(props) => {
                 let mut m = HashMap::new();
                 for (k, v) in props {
-                    m.insert(k.clone(), self.eval(v, env)?);
+                    m.insert(k.clone(), self.eval_stored(v, env)?);
                 }
                 Val::Obj(Arc::new(Mutex::new(m)))
             }
             Expr::Arr(items) => {
                 let mut v = Vec::new();
                 for i in items {
-                    v.push(self.eval(i, env)?);
+                    v.push(self.eval_stored(i, env)?);
                 }
                 Val::Arr(Arc::new(Mutex::new(v)))
             }
@@ -411,36 +479,54 @@ impl Interp {
             }
             Expr::Assign(op, target, rhs) => {
                 let mut v = self.eval(rhs, env)?;
-                if op != "=" {
-                    let old = self.eval(target, env)?;
-                    v = self.binary(&op[..1], old, v);
+                // (a sum is a new text, counted once)
+                if op == "=" && !matches!(rhs.as_ref(), Expr::Bin(o, ..) if o == "+") {
+                    self.charge_copy(&v)?;
                 }
                 match target.as_ref() {
-                    Expr::Ident(n) => self.assign_var(env, n, v.clone()),
+                    Expr::Ident(n) => {
+                        if op != "=" {
+                            let old = self.lookup(env, n).unwrap_or(Val::Undef);
+                            v = self.binary(&op[..1], old, v);
+                            self.charge_copy(&v)?;
+                        }
+                        let old = self.assign_var(env, n, v.clone());
+                        self.charge_growth(old.as_ref().map_or(0, text_len), &v)?;
+                    }
                     Expr::Member(o, k) => {
                         let ov = self.eval(o, env)?;
-                        let kv = self.eval(k, env)?;
-                        self.set_prop(&ov, &to_str(&kv), v.clone())?;
+                        let key = to_str(&self.eval(k, env)?);
+                        if op != "=" {
+                            let old = self.get_prop(&ov, &key);
+                            v = self.binary(&op[..1], old, v);
+                            self.charge_copy(&v)?;
+                        }
+                        self.charge_growth(kept_len(&ov, &key), &v)?;
+                        self.set_prop(&ov, &key, v.clone())?;
                     }
                     _ => return Err("invalid assignment".into()),
                 }
-                v
+                return Ok(v);
             }
             Expr::Call(callee, args) => {
                 let mut argv = Vec::with_capacity(args.len());
                 for a in args {
-                    argv.push(self.eval(a, env)?);
+                    argv.push(self.eval_stored(a, env)?);
                 }
                 let (f, this) = match callee.as_ref() {
                     Expr::Member(o, k) => {
                         let ov = self.eval(o, env)?;
                         let kv = self.eval(k, env)?;
                         let key = to_str(&kv);
+                        if matches!(ov, Val::Elem(_) | Val::ClassList(_)) {
+                            self.charge_lists_as_text(&argv)?;
+                        }
                         if let Some(r) = self.method(&ov, &key, &argv) {
-                            return match self.pending_err.take() {
-                                Some(e) => Err(e),
-                                None => Ok(r),
-                            };
+                            if let Some(e) = self.pending_err.take() {
+                                return Err(e);
+                            }
+                            self.charge_result(&r)?;
+                            return Ok(r);
                         }
                         (self.get_prop(&ov, &key), ov)
                     }
@@ -451,7 +537,9 @@ impl Interp {
                 }
                 self.call(f, this, argv)?
             }
-        })
+        };
+        self.charge_copy(&v)?;
+        Ok(v)
     }
 
     pub(crate) fn binary(&self, op: &str, l: Val, r: Val) -> Val {
@@ -541,6 +629,10 @@ impl Interp {
     }
 
     pub(crate) fn set_prop(&mut self, o: &Val, key: &str, v: Val) -> Result<(), String> {
+        self.charge(key.len())?;
+        if matches!(o, Val::Elem(_) | Val::Style(_)) {
+            self.charge_lists_as_text(std::slice::from_ref(&v))?;
+        }
         self.heap.changed(o, &v);
         match o {
             Val::Obj(m) => {
@@ -550,6 +642,7 @@ impl Interp {
                 if let Ok(i) = key.parse::<usize>() {
                     let mut a = a.lock().unwrap();
                     if i >= a.len() {
+                        self.charge((i - a.len()).saturating_mul(size_of::<Val>()))?;
                         a.resize(i + 1, Val::Undef);
                     }
                     a[i] = v;
@@ -559,6 +652,7 @@ impl Interp {
                 "innerHTML" => {
                     let markup = to_str(&v);
                     if markup.contains('<') {
+                        self.charge(markup.matches('<').count() * size_of::<Node>())?;
                         self.dom.graft(*i, &markup);
                     } else {
                         self.dom.set_text(*i, markup);
@@ -566,8 +660,9 @@ impl Interp {
                 }
                 "textContent" | "innerText" => self.dom.set_text(*i, to_str(&v)),
                 "className" => {
-                    let cls: Vec<String> =
-                        to_str(&v).split_whitespace().map(str::to_string).collect();
+                    let text = to_str(&v);
+                    self.charge(text.len() * PARTS_COST)?;
+                    let cls: Vec<String> = text.split_whitespace().map(str::to_string).collect();
                     if self.dom.nodes[*i].classes != cls {
                         self.dom.nodes[*i].classes = cls;
                         self.dom.generation += 1;
@@ -627,12 +722,12 @@ impl Interp {
                 _ => None,
             },
             Val::Str(s) => {
-                let chars: Vec<char> = s.chars().collect();
-                let idx = |v: Option<f64>, def: usize| -> usize {
+                let count = || s.chars().count();
+                let idx = |v: Option<f64>, def: usize, len: usize| -> usize {
                     match v {
                         None => def,
-                        Some(x) if x < 0.0 => chars.len().saturating_sub((-x) as usize),
-                        Some(x) => (x as usize).min(chars.len()),
+                        Some(x) if x < 0.0 => len.saturating_sub((-x) as usize),
+                        Some(x) => (x as usize).min(len),
                     }
                 };
                 match name {
@@ -648,42 +743,43 @@ impl Interp {
                             .map_or(-1.0, |b| s[..b].chars().count() as f64),
                     )),
                     "charAt" => Some(Val::Str(
-                        chars
-                            .get(arg_n(0).unwrap_or(0.0) as usize)
+                        s.chars()
+                            .nth(arg_n(0).unwrap_or(0.0) as usize)
                             .map(|c| c.to_string())
                             .unwrap_or_default(),
                     )),
-                    "repeat" => Some(Val::Str(
-                        s.repeat(arg_n(0).unwrap_or(0.0).clamp(0.0, 1000.0) as usize),
-                    )),
+                    "repeat" => {
+                        let most = MAX_TEXT / s.len().max(1) + 1;
+                        let n = arg_n(0).unwrap_or(0.0).clamp(0.0, 1000.0) as usize;
+                        Some(Val::Str(s.repeat(n.min(most))))
+                    }
                     "replace" => Some(Val::Str(s.replacen(&arg_s(0), &arg_s(1), 1))),
                     "split" => {
                         let sep = arg_s(0);
                         let parts: Vec<Val> = if args.is_empty() {
                             vec![Val::Str(s.clone())]
                         } else if sep.is_empty() {
-                            chars.iter().map(|c| Val::Str(c.to_string())).collect()
+                            s.chars().map(|c| Val::Str(c.to_string())).collect()
                         } else {
                             s.split(&sep).map(|p| Val::Str(p.to_string())).collect()
                         };
                         Some(Val::Arr(Arc::new(Mutex::new(parts))))
                     }
                     "slice" | "substring" => {
-                        let a = idx(arg_n(0), 0);
-                        let b = idx(arg_n(1), chars.len());
-                        Some(Val::Str(if a < b {
-                            chars[a..b].iter().collect()
-                        } else {
-                            String::new()
-                        }))
+                        let len = count();
+                        let a = idx(arg_n(0), 0, len);
+                        let b = idx(arg_n(1), len, len);
+                        Some(Val::Str(
+                            s.chars().skip(a).take(b.saturating_sub(a)).collect(),
+                        ))
                     }
                     "padStart" | "padEnd" => {
-                        let want = arg_n(0).unwrap_or(0.0).max(0.0) as usize;
+                        let want = (arg_n(0).unwrap_or(0.0).max(0.0) as usize).min(MAX_TEXT + 1);
                         let pad = if args.len() > 1 { arg_s(1) } else { " ".into() };
                         let mut fill = String::new();
                         if !pad.is_empty() {
                             let mut it = pad.chars().cycle();
-                            for _ in chars.len()..want {
+                            for _ in count()..want {
                                 fill.push(it.next().unwrap());
                             }
                         }
@@ -711,17 +807,17 @@ impl Interp {
                     } else {
                         arg_s(0)
                     };
-                    Some(Val::Str(
-                        a.lock()
-                            .unwrap()
-                            .iter()
-                            .map(to_str)
-                            .collect::<Vec<_>>()
-                            .join(&sep),
-                    ))
+                    let mut text = String::new();
+                    join_list(a, &sep, 0, &mut text);
+                    Some(Val::Str(text))
                 }
                 "forEach" | "map" | "filter" => {
                     let f = args.first().cloned().unwrap_or(Val::Undef);
+                    let copied = list_bytes(&a.lock().unwrap());
+                    if let Err(e) = self.charge(copied) {
+                        self.pending_err = Some(e);
+                        return Some(Val::Undef);
+                    }
                     let items: Vec<Val> = a.lock().unwrap().clone();
                     let mut out = Vec::new();
                     for (i, v) in items.into_iter().enumerate() {
@@ -867,6 +963,10 @@ impl Interp {
             }
             Val::Elem(i) if name == "setAttribute" => {
                 let (k, v) = (arg_s(0), arg_s(1));
+                if let Err(e) = self.charge(v.len() * PARTS_COST) {
+                    self.pending_err = Some(e);
+                    return Some(Val::Undef);
+                }
                 self.dom.generation += 1;
                 let n = &mut self.dom.nodes[*i];
                 match k.as_str() {
@@ -886,7 +986,12 @@ impl Interp {
 
     pub(crate) fn call(&mut self, f: Val, _this: Val, args: Vec<Val>) -> Result<Val, String> {
         match f {
-            Val::Nat(n) => Ok(self.call_nat(n, &args)),
+            Val::Nat(n) => {
+                self.charge_lists_as_text(&args)?;
+                let r = self.call_nat(n, &args);
+                self.charge_result(&r)?;
+                Ok(r)
+            }
             Val::Func(c) => {
                 self.depth += 1;
                 if self.depth > DEPTH_LIMIT {
@@ -911,7 +1016,10 @@ impl Interp {
                     self.heap.made.push(Made::Scope(Arc::downgrade(&scope)));
                 }
                 match r? {
-                    Flow::Ret(v) => Ok(v),
+                    Flow::Ret(v) => {
+                        self.charge_text(&v)?;
+                        Ok(v)
+                    }
                     _ => Ok(Val::Undef),
                 }
             }

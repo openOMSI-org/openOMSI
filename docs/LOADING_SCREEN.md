@@ -10,14 +10,17 @@ has been selected. While Vulkan or Direct3D 12 compiles shaders on Windows, the
 window uses its software presenter. The game hands the drawable back to WGPU
 after the worker finishes. Compatible desktop backends also build fixed map
 scenery and prepare the bus, audio, passengers, traffic and timetable off the
-window thread. On Windows these workers can temporarily release the game swap
-chain so the loading window keeps drawing even if the graphics queue is busy.
+window thread. On Windows the worker that prepares a drive can temporarily release
+the game swap chain so the loading window keeps drawing even if the graphics queue
+is busy.
 
 The progress bar reports completed pipeline groups, streamed map tiles and
 session preparation steps. The active operation names what the percentage counts.
 Adapter discovery, indexing and other work without a reliable total use the
-indeterminate bar. Graphics confirmation presents a loading frame before work
-starts and saves the draft only after the rebuild finishes.
+indeterminate bar. Graphics confirmation keeps the swap chain. When the renderer
+has to be built again, it presents loading frames on it while a worker builds and
+saves the draft only after the rebuild finishes. When nothing is built again, the
+settings apply at once, without a loading frame.
 
 Forty gameplay tips appear above the status row in the interface
 language. A random first tip changes every six seconds with a short fade. The text

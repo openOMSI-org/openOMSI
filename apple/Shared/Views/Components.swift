@@ -220,6 +220,13 @@ struct SelectField: View {
     }
 }
 
+/// A text field in the pictures of `LauncherShots`: its renderer draws a yellow bar for a real one.
+struct FlatField: View {
+    var text: String
+    var hint: Text
+    var body: some View { (text.isEmpty ? hint : Text(verbatim: text)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
+}
+
 /// A text field on a control's ground.
 struct InputField: View {
     var prompt: LocalizedStringKey
@@ -231,7 +238,7 @@ struct InputField: View {
     var body: some View {
         let hint = Text(prompt).foregroundStyle(Theme.muted)
         Group {
-            if secure { SecureField("", text: $text, prompt: hint) } else { TextField("", text: $text, prompt: hint) }
+            if Theme.renderFlat { FlatField(text: secure ? "" : text, hint: hint) } else if secure { SecureField("", text: $text, prompt: hint) } else { TextField("", text: $text, prompt: hint) }
         }
             .textFieldStyle(.plain)
             .font(mono ? .inter(14).monospacedDigit() : .inter(14))
@@ -365,7 +372,10 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
-            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Theme.muted))
+            let hint = Text(prompt).foregroundStyle(Theme.muted)
+            Group {
+                if Theme.renderFlat { FlatField(text: text, hint: hint) } else { TextField("", text: $text, prompt: hint) }
+            }
                 .textFieldStyle(.plain)
                 .font(.inter(14))
                 .foregroundStyle(Theme.text)
@@ -412,6 +422,7 @@ struct Segmented: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.padPlain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(3)
@@ -572,10 +583,12 @@ struct DestinationSign: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Group {
-                if let icon { Image(systemName: icon).font(.system(size: 17, weight: .bold)) } else { Text(number ?? "").font(.inter(20, .heavy).monospacedDigit()) }
+            if icon != nil || number?.isEmpty == false {
+                Group {
+                    if let icon { Image(systemName: icon).font(.system(size: 17, weight: .bold)) } else { Text(number ?? "").font(.inter(20, .heavy).monospacedDigit()) }
+                }
+                .frame(minWidth: 34, alignment: .leading)
             }
-            .frame(minWidth: 34, alignment: .leading)
             Text(to.uppercased()).font(.inter(13, .semibold)).tracking(0.3).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(Theme.signText)

@@ -46,6 +46,9 @@ impl Scene {
 impl Renderer {
     pub fn new_scene(&self) -> Scene {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        // (they hold the last scene's models on the card, which a loading map needs)
+        self.history.main_bundles.take();
+        self.history.mirror_bundles.take();
         Scene {
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             visibility_revision: std::sync::atomic::AtomicU64::new(0),
@@ -113,6 +116,7 @@ impl Renderer {
             uploaded_entries: 0,
             cpu_models: Vec::new(),
             cpu_params: Vec::new(),
+            lit_revision: 0,
             last_grid: Vec::new(),
             grid_scratch: Vec::new(),
             grid_filled: Vec::new(),

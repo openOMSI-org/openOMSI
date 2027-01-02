@@ -241,6 +241,8 @@ pub(crate) struct PerfState {
     pub(crate) spikes: u32,
     /// When a stutter's stages were last written to the log without profiling.
     pub(crate) stutter_logged: Option<Instant>,
+    /// The processor time the frame's thread had used when this frame began (s).
+    pub(crate) frame_cpu: Option<f64>,
     pub(crate) worst_ms: f32,
     /// The frame-rate governor's two-second window.
     /// Window seconds, frames, time waiting on presentation/GPU and longest frame in that window.
@@ -338,6 +340,7 @@ impl PerfState {
             log_state: Default::default(),
             spikes: 0,
             stutter_logged: None,
+            frame_cpu: None,
             worst_ms: 0.0,
             governor: (0.0, 0, 0.0, 0.0),
             governor_low: 0,

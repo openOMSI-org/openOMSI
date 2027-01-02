@@ -46,7 +46,7 @@ mod emission;
 mod extended_vars;
 mod glazed_box;
 pub mod road_dirt;
-pub use road_dirt::{DirtWeather, RoadDirt};
+pub use road_dirt::{DirtWeather, RoadDirt, TrafficDirt};
 pub mod wiper_blades;
 pub use wiper_blades::WiperSweep;
 mod instance;
@@ -254,6 +254,8 @@ pub struct VehicleInstance {
     /// road dirt is wiped off the glass there (`WiperSweep`). Empty until the picture draws
     /// its road dirt.
     pub wiper_sweeps: Vec<WiperSweep>,
+    wiper_blades: Option<Arc<Vec<wiper_blades::Blade>>>,
+    pub traffic_front_dirt_rate: f32,
     /// Rigid-body dynamics (player vehicles); None = simple kinematic model.
     pub rigid: Option<crate::rigid::RigidBody>,
     /// The tyre meshes that are seated on their physical hub (see `seat_wheels`): mesh,
@@ -331,6 +333,8 @@ pub struct VehicleInstance {
     /// The train is driven from a cab turned round in it: `train_me_reverse` of every car
     /// is as seen from that end.
     pub(super) turned: bool,
+    /// An AI vehicle flashes its headlights with its lights off.
+    pub(super) day_flash: bool,
     /// The train is on the rails under the player: each of its cars rocks on its own springs
     /// (see `sway`).
     pub rail_sway: bool,

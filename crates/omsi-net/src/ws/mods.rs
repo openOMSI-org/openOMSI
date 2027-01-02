@@ -7,6 +7,9 @@ use std::io::Read;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+#[path = "mods_hash.rs"]
+pub(super) mod mods_hash;
+
 /// A bus, a map, or a folder of objects, splines or vehicles.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -20,6 +23,8 @@ pub struct SessionMod {
     /// What its author says of it.
     pub author: String,
     pub link: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hash: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -30,9 +35,14 @@ pub struct SessionMods {
     pub map: SessionMod,
     /// `parts` and `traffic` are worked out (they are looked up when first asked for).
     pub ready: bool,
+    /// The folders are compared (None: a server from before they were).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hashes_ready: Option<bool>,
     pub parts: Vec<SessionMod>,
     pub traffic: Vec<SessionMod>,
+    pub sounds: Vec<SessionMod>,
     pub buses: Vec<SessionMod>,
+    pub vehicles: Vec<SessionMod>,
 }
 
 /// The most of each list that is told and taken.
@@ -54,7 +64,7 @@ pub(super) fn body() -> Option<Vec<u8>> {
 }
 
 /// A path that lies in a content folder: what another machine names is shown and looked up here.
-fn plain_path(p: &str) -> bool {
+pub fn plain_path(p: &str) -> bool {
     let parts: Vec<&str> = p.split('/').collect();
     p.len() <= 300
         && parts.len() >= 2
@@ -69,12 +79,28 @@ fn plain_path(p: &str) -> bool {
 impl SessionMods {
     /// What another machine told, without what is no path and what is too much.
     fn checked(mut self) -> SessionMods {
-        for list in [&mut self.parts, &mut self.traffic, &mut self.buses] {
+        let clean = |m: &mut SessionMod| {
+            if !mods_hash::is_folder_hash(&m.hash) {
+                m.hash.clear();
+            }
+        };
+        for list in [
+            &mut self.parts,
+            &mut self.traffic,
+            &mut self.sounds,
+            &mut self.buses,
+            &mut self.vehicles,
+        ] {
             list.retain(|m| plain_path(&m.path));
             list.truncate(MOST);
+            for m in list {
+                clean(m);
+            }
         }
         if !plain_path(&self.map.path) {
             self.map = SessionMod::default();
+        } else {
+            clean(&mut self.map);
         }
         self
     }
@@ -84,10 +110,7 @@ impl SessionMods {
 /// version before has no such page: an error.
 pub fn query_mods(base: &str) -> Result<SessionMods, String> {
     let base = super::http_base(base).ok_or("no web address")?;
-    let answer = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(6))
-        .user_agent("openOMSI")
-        .build()
+    let answer = super::ask::agent(Duration::from_secs(6))
         .get(&format!("{base}/mods"))
         .call()
         .map_err(|e| e.to_string())?;
@@ -108,6 +131,7 @@ mod tests {
 
     #[test]
     fn what_a_host_names_is_checked() {
+        let valid_hash = format!("f1-{}", "ab".repeat(32));
         let item = |p: &str| SessionMod {
             path: p.into(),
             share: true,
@@ -115,8 +139,26 @@ mod tests {
         };
         let told = SessionMods {
             map: item("../../etc/passwd"),
-            parts: vec![item("Sceneryobjects/House"), item("C:/Windows"), item("x")],
+            parts: vec![
+                SessionMod {
+                    hash: valid_hash.clone(),
+                    ..item("Sceneryobjects/House")
+                },
+                item("C:/Windows"),
+                item("x"),
+            ],
+            sounds: vec![
+                SessionMod {
+                    hash: "bad-hash".into(),
+                    ..item("Sounds/Pack")
+                },
+                item("../Sounds/Evil"),
+            ],
             buses: vec![item("Vehicles/A/a.bus"), item("Vehicles/../../a.bus")],
+            vehicles: vec![SessionMod {
+                hash: valid_hash.clone(),
+                ..item("Vehicles/B/b.bus")
+            }],
             traffic: vec![item("Vehicles/B"); MOST + 5],
             ..Default::default()
         };
@@ -126,12 +168,32 @@ mod tests {
             .unwrap()
             .checked();
         assert_eq!(got.map, SessionMod::default());
-        assert_eq!(got.parts, [item("Sceneryobjects/House")]);
+        assert_eq!(
+            got.parts,
+            [SessionMod {
+                hash: valid_hash.clone(),
+                ..item("Sceneryobjects/House")
+            }]
+        );
+        assert_eq!(got.sounds, [item("Sounds/Pack")]);
         assert_eq!(got.buses, [item("Vehicles/A/a.bus")]);
+        assert_eq!(
+            got.vehicles,
+            [SessionMod {
+                hash: valid_hash,
+                ..item("Vehicles/B/b.bus")
+            }]
+        );
         assert_eq!(got.traffic.len(), MOST);
         // a later version's answer with more in it, or less, is read all the same
         let odd: SessionMods =
             serde_json::from_str(r#"{"new":1,"buses":[{"path":"Vehicles/A/a.bus"}]}"#).unwrap();
-        assert!(!odd.buses[0].share && !odd.ready);
+        assert!(
+            !odd.buses[0].share
+                && !odd.ready
+                && odd.hashes_ready.is_none()
+                && odd.sounds.is_empty()
+                && odd.vehicles.is_empty()
+        );
     }
 }

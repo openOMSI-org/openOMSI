@@ -27,6 +27,9 @@ use held::HeldButtons;
 mod identity;
 mod presets;
 mod shared_entry;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod silent_twin;
+mod xinput_pads;
 #[cfg(test)]
 pub(crate) use identity::find_device_cfg;
 pub(crate) use identity::find_device_cfg_for;
@@ -279,6 +282,8 @@ pub struct Devices {
     background: bool,
     #[cfg(windows)]
     xinput: crate::xinput::Reader,
+    #[cfg(windows)]
+    silent_twins: silent_twin::SilentTwins,
     /// macOS: Xbox-type controllers, which gilrs and `hid` cannot read at all; iOS: every
     /// gamepad (see `mac_game_controller`).
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -342,6 +347,8 @@ impl Devices {
             background: false,
             #[cfg(windows)]
             xinput: crate::xinput::Reader::default(),
+            #[cfg(windows)]
+            silent_twins: Default::default(),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             system: crate::mac_game_controller::GcPads::new(),
             #[cfg(target_os = "android")]
@@ -493,6 +500,12 @@ impl Devices {
                 let Some(pad) = g.connected_gamepad(ev.id) else {
                     continue;
                 };
+                #[cfg(windows)]
+                if gilrs_is_system_gamepad(&pad)
+                    && !matches!(ev.event, EventType::Connected | EventType::Disconnected)
+                {
+                    self.silent_twins.hear_system();
+                }
                 if let EventType::ButtonPressed(b, code) | EventType::ButtonReleased(b, code) =
                     ev.event
                 {
@@ -586,11 +599,12 @@ impl Devices {
         #[cfg(windows)]
         if let Some(d) = self.di.as_mut() {
             let gilrs = self.gilrs.as_ref();
+            let twins = &mut self.silent_twins;
             d.poll();
             out.extend(
                 d.events
                     .drain(..)
-                    .filter(|(name, guid, ..)| {
+                    .filter(|(name, guid, _, down)| {
                         d.devices
                             .iter()
                             .find(|dev| dev.guid_string() == *guid || &dev.name == name)
@@ -600,7 +614,7 @@ impl Devices {
                                     dev.ff_capable(),
                                     dev.is_xinput_path(),
                                     matched_system_pad(gilrs, &dev.name, dev.hardware_id),
-                                )
+                                ) || twins.button(guid, *down)
                             })
                     })
                     .map(|(name, guid, b, down)| (name, Some(guid), b, down)),
@@ -981,7 +995,7 @@ impl Devices {
                     dev.ff_capable(),
                     dev.is_xinput_path(),
                     matched_system_pad(self.gilrs.as_ref(), &dev.name, dev.hardware_id),
-                )
+                ) || self.silent_twins.is_used(|| dev.guid_string())
             })
             .collect()
     }
@@ -996,43 +1010,6 @@ impl Devices {
             .zip(self.di_included_flags(di))
             .filter_map(|(dev, inc)| inc.then_some(dev))
             .collect()
-    }
-
-    #[cfg(windows)]
-    fn poll_xinput(
-        &mut self,
-        di_included: &[bool],
-        gilrs_edges: &[(String, usize, bool)],
-        out: &mut Vec<(String, usize, bool)>,
-    ) {
-        if !self.xinput_active() {
-            return;
-        }
-        let refreshed;
-        let di_included = match self.di.as_ref() {
-            Some(d) if d.devices.len() != di_included.len() => {
-                refreshed = self.di_included_flags(d);
-                refreshed.as_slice()
-            }
-            _ => di_included,
-        };
-        let di_ref = self.di.as_ref();
-        let wgi_pads: Vec<(String, [usize; 14])> = self
-            .gilrs
-            .as_ref()
-            .into_iter()
-            .flat_map(|g| g.gamepads())
-            .filter(|(_, pad)| {
-                gilrs_is_wgi_gamepad(pad)
-                    && !di_ref.is_some_and(|d| di_slice_matches_pad(&d.devices, di_included, pad))
-            })
-            .map(|(_, pad)| (pad.name().to_string(), wgi_button_indices(&pad)))
-            .collect();
-        let refs: Vec<(&str, [usize; 14])> =
-            wgi_pads.iter().map(|(n, idx)| (n.as_str(), *idx)).collect();
-        for (_, name, edges) in self.xinput.poll(&refs) {
-            push_xinput_edges(gilrs_edges, &name, edges, out, &mut self.pad_buttons);
-        }
     }
 
     #[cfg(windows)]
@@ -1094,26 +1071,6 @@ fn xinput_axes(pad: &gilrs::Gamepad<'_>, state: &crate::xinput::GamepadState) ->
     let mut slots = di_slots(&raw);
     gamepad_triggers(&mut slots, lt, rt);
     slots
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
-fn push_xinput_edges(
-    gilrs_edges: &[(String, usize, bool)],
-    name: &str,
-    edges: impl IntoIterator<Item = (gilrs::Button, usize, bool)>,
-    out: &mut Vec<(String, usize, bool)>,
-    pad_buttons: &mut Vec<(String, Option<String>, gilrs::Button, Option<usize>, bool)>,
-) {
-    for (btn, n, down) in edges {
-        if gilrs_edges
-            .iter()
-            .any(|(gn, bn, gd)| gn == name && *bn == n && *gd == down)
-        {
-            continue;
-        }
-        out.push((name.to_string(), n, down));
-        pad_buttons.push((name.to_string(), None, btn, Some(n), down));
-    }
 }
 
 #[cfg(windows)]

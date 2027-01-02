@@ -15,6 +15,8 @@ pub(crate) struct LightEye<'a> {
     pub(crate) view_proj: Option<Mat4>,
     /// The player's vehicle: its box, and the rotation of its body (the heading alone without it).
     pub(crate) vehicle: Option<(&'a (DVec3, f64, [f32; 6]), Option<Mat4>)>,
+    /// `vehicle`'s box out to its panes (`Lighting::inside_glass`), which its headlamps go by.
+    pub(crate) glass: Option<[f32; 6]>,
     /// Which lights have maps (`RenderOptions::light_shadows`): from 2 the spots and the lamps
     /// that shine every way too.
     pub(crate) level: u8,
@@ -28,6 +30,7 @@ impl LightEye<'_> {
             cam_rel,
             view_proj: None,
             vehicle: None,
+            glass: None,
             level: 2,
         }
     }
@@ -453,6 +456,7 @@ mod tests {
             cam_rel: Vec3::new(0.0, 0.0, 1.5),
             view_proj: Some(vp),
             vehicle: None,
+            glass: None,
             level: 2,
         }
     }

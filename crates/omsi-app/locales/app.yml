@@ -11478,6 +11478,32 @@ _version: 2
   en: "Minimise window"
 "Maximise or restore window":
   en: "Maximise or restore window"
+"Copy list":
+  en: "Copy list"
+"Server buses":
+  en: "Server buses"
+"Sound folders":
+  en: "Sound folders"
+"Different version":
+  en: "Different version"
+"Checking versions...":
+  en: "Checking versions..."
+"Checking installed versions...":
+  en: "Checking installed versions..."
+"Some versions could not be compared.":
+  en: "Some versions could not be compared."
+"Show missing content":
+  en: "Show missing content"
+"Required by this server: {buses}":
+  en: "Required by this server: {buses}"
+"Server {server}, installed {local}":
+  en: "Server {server}, installed {local}"
+"{diff} of {all} different version":
+  en: "{diff} of {all} different version"
+"{n} missing, {diff} different":
+  en: "{n} missing, {diff} different"
+"Could not read the server's content list.":
+  en: "Could not read the server's content list."
 "Conductor mode":
   en: "Conductor mode"
 "Passengers board through all open doors and a conductor collects their fares automatically inside the cabin, without queuing at the driver's cab":
@@ -11554,6 +11580,40 @@ _version: 2
   en: "The size of the window when the game is not fullscreen; from the next start of the game"
 "Keeps the picture from tearing by waiting for the screen":
   en: "Keeps the picture from tearing by waiting for the screen"
+"Tiles loaded before the start":
+  en: "Tiles loaded before the start"
+"How many map tiles are loaded before the drive starts: the loading screen takes longer, and the scenery is there from the first moment. Never more than the view distance covers. Off: 25 tiles, and the rest while you drive. From the next start":
+  en: "How many map tiles are loaded before the drive starts: the loading screen takes longer, and the scenery is there from the first moment. Never more than the view distance covers. Off: 25 tiles, and the rest while you drive. From the next start"
+"49 tiles (1200 m)":
+  en: "49 tiles (1200 m)"
+"81 tiles (1500 m)":
+  en: "81 tiles (1500 m)"
+"169 tiles (2000 m)":
+  en: "169 tiles (2000 m)"
+"225 tiles (2500 m)":
+  en: "225 tiles (2500 m)"
+"Advanced":
+  en: "Advanced"
+"Advanced settings":
+  en: "Advanced settings"
+"Advanced settings changed: {n}":
+  en: "Advanced settings changed: {n}"
+"Only the settings most players need":
+  en: "Only the settings most players need"
+"Developer mode":
+  en: "Developer mode"
+"For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface":
+  en: "For makers of buses, maps and mods: the game shows its version in the corner of the picture, and the developer tools are in its menu, under Interface"
+"Object in the middle of the view":
+  en: "Object in the middle of the view"
+"Missing files":
+  en: "Missing files"
+"Script errors":
+  en: "Script errors"
+"Copy everything":
+  en: "Copy everything"
+"Copy the position":
+  en: "Copy the position"
 "Artificial intelligence":
   en: "Artificial intelligence"
 "A language model advises AI drivers and writes what passengers say. It is optional: while it is off, or does not answer, the game plays as ever.":
@@ -11728,3 +11788,5 @@ _version: 2
   en: "{} to answer in writing"
 "Hold {} to answer by voice":
   en: "Hold {} to answer by voice"
+"no speech recognition model is downloaded":
+  en: "no speech recognition model is downloaded"

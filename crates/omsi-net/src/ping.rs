@@ -127,6 +127,7 @@ impl LanSession {
             .iter()
             .filter_map(|(id, p)| {
                 let at = p.addr?;
+                crate::ws::player_joined(at);
                 // (mods through the relay come from 127.0.0.1: any of its players' then)
                 let ips = [at.ip().to_canonical(), crate::ws::source_of(at)];
                 let busy = ips.iter().any(|ip| self.pings.busy.contains(ip));
@@ -225,6 +226,30 @@ mod tests {
         assert_eq!(crate::ws::source_of(at), own);
         drop(known);
         assert_eq!(crate::ws::source_of(at), at.ip());
+    }
+
+    #[test]
+    fn the_gateway_learns_which_of_its_sockets_are_players() {
+        let mut host = LanSession::host(0, "host", WorldInfo::default(), true).unwrap();
+        let port = host.local_addr().unwrap().port();
+        let mut c = LanSession::join(
+            &format!("127.0.0.1:{port}"),
+            "c",
+            WorldInfo::default(),
+            Duration::from_millis(10),
+        )
+        .unwrap();
+        let at = SocketAddr::from(([127, 0, 0, 1], c.local_addr().unwrap().port()));
+        let known = crate::ws::GatewayClient::register(at, [192, 0, 2, 8].into());
+        let nobody = SocketAddr::from(([127, 0, 0, 1], 8));
+        let other = crate::ws::GatewayClient::register(nobody, [192, 0, 2, 8].into());
+        let t0 = Instant::now();
+        while !known.has_joined() && t0.elapsed() < Duration::from_secs(10) {
+            c.tick(0.05, &Pose::default());
+            host.tick(0.05, &Pose::default());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(known.has_joined() && !other.has_joined());
     }
 
     #[test]

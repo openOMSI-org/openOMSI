@@ -904,8 +904,9 @@ impl Offscreen<'_> {
                 player.as_ref().map(|p| p.vehicle.position)
             };
             if let (Some(a), Some(at)) = (lan_audio.as_ref(), listener) {
+                omsi_audio::place::hear_from(at);
                 a.set_listener(omsi_audio::Listener {
-                    position: at.as_vec3(),
+                    position: omsi_audio::place::near(at),
                     ..Default::default()
                 });
             }
@@ -1048,9 +1049,10 @@ impl Offscreen<'_> {
             ref mut spray,
             ref mut cabin_air,
             ref mut wetness,
+            ref mut sim_view,
             ref renderer,
-            ref traffic,
-            ref player,
+            ref mut traffic,
+            ref mut player,
             ref camera,
             ref remotes_off,
             ref world,
@@ -1145,14 +1147,29 @@ impl Offscreen<'_> {
             &air,
             0.0,
         );
+        let dirt_eye = player
+            .as_ref()
+            .map_or(camera.position, |p| p.vehicle.position);
+        steps::traffic_dirt_step(
+            &mut sim_view.dirt_wait,
+            dt,
+            settings.procedural_dirt,
+            Some(world),
+            Some(weather),
+            *wetness,
+            steps::spray_wind(weather),
+            dirt_eye,
+            player.as_mut(),
+            &mut [],
+            traffic.as_mut(),
+            remotes_off,
+        );
         let (v, eye) = (
             omsi_scene::road_snow::vehicles(
                 player.as_ref().map(|p| &p.vehicle),
                 traffic.as_deref(),
             ),
-            player
-                .as_ref()
-                .map_or(camera.position, |p| p.vehicle.position),
+            dirt_eye,
         );
         omsi_scene::road_snow::frame(
             renderer,

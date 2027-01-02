@@ -84,6 +84,50 @@ fn ai_scripts_receive_pedals_before_both_frame_variants() {
     }
 }
 
+#[test]
+fn a_headlight_flash_by_day_leaves_the_saloon_dark() {
+    // (as the stock `lights.osc` does it)
+    let lamp = |v: &mut VehicleInstance, name: &str| {
+        let ty = Arc::get_mut(&mut v.ty).unwrap();
+        ty.model.interior_lights.push(omsi_model::InteriorLight {
+            variable: name.into(),
+            ..Default::default()
+        });
+    };
+    let make = crate::timetable_run::tests::script_test_vehicle;
+    let mut v = make(
+        "{frame_ai}\n(L.L.AI_Light) 0 > (S.L.saloon) (S.L.rear)\n\
+         (L.L.AI_Light) 1.5 > (S.L.high)\n{end}\n",
+        "AI_Light\nsaloon\nrear\nhigh\n",
+        "",
+    );
+    lamp(&mut v, "saloon");
+    // (a rear section that shows the front's variables, and one with scripts of its own)
+    let mut rear = make("", "", "");
+    lamp(&mut rear, "rear");
+    v.attach_trailer_ex(rear.ty.clone(), false);
+    let osc = "{frame}\n(L.L.AI_Light) 0 > (S.L.aft)\n{end}\n";
+    let mut aft = make(osc, "AI_Light\naft\n", "");
+    lamp(&mut aft, "aft");
+    v.attach_trailer_ex(aft.ty.clone(), false);
+    let mut seen = |lights, high_beam| {
+        let frame = AiFrame {
+            lights,
+            high_beam,
+            ..Default::default()
+        };
+        v.update_ai(0.02, &frame);
+        v.update_ai(0.02, &frame);
+        let aft = v.trailers[1].run_var("aft").unwrap();
+        let saloon = [v.var("saloon").unwrap(), v.var("rear").unwrap(), aft];
+        (saloon, v.var("high").unwrap())
+    };
+    assert_eq!(seen(false, false), ([0.0; 3], 0.0));
+    assert_eq!(seen(false, true), ([0.0; 3], 1.0));
+    assert_eq!(seen(true, true), ([1.0; 3], 1.0));
+    assert_eq!(seen(true, false), ([1.0; 3], 0.0));
+}
+
 /// A shadow blob at the model's z = 0 is laid onto the plane through the wheels: 15 cm
 /// up with the body sagging, and following a pitch; one axle gives a level plane.
 #[test]
@@ -630,4 +674,27 @@ fn road_vehicle_variables_are_known_without_the_program_folder_and_in_any_case()
             .any(|e| e.message.contains("cockpit_light_sw"))
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_bus_taken_from_the_traffic_obeys_its_own_switches() {
+    let bus = || {
+        crate::timetable_run::tests::script_test_vehicle(
+            "{frame}\n(L.L.AI) {if} (L.L.AI_Blinker_L) (S.L.sw_blinker) {endif}\n{end}\n",
+            "AI\nAI_Blinker_L\nsw_blinker\n",
+            "",
+        )
+    };
+    let mut driven = bus();
+    driven.set_var("AI", 1.0);
+    driven.set_var("AI_Blinker_L", 1.0);
+    driven.update(0.02);
+    assert_eq!(driven.var("sw_blinker"), Some(1.0));
+    let (vars, strings) = driven.script_state();
+    let mut taken = bus();
+    taken.restore_script_state(&vars, &strings);
+    assert_eq!(taken.var("sw_blinker"), Some(1.0), "left as it was");
+    taken.set_var("sw_blinker", 0.0);
+    taken.update(0.02);
+    assert_eq!(taken.var("sw_blinker"), Some(0.0));
 }

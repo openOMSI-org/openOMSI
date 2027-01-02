@@ -58,8 +58,7 @@ fn forward(route: &TcpRoute, conn: TcpStream) -> Result<(), String> {
 type Ws = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<TcpStream>>;
 
 fn open(url: &str) -> Result<Ws, String> {
-    let (ws, _) = tungstenite::client::connect_with_config(url, Some(stream_config()), 3)
-        .map_err(|e| format!("{url}: {e}"))?;
+    let ws = super::ask::websocket(url, stream_config()).map_err(|e| format!("{url}: {e}"))?;
     super::read::prepare(&ws).map_err(|e| e.to_string())?;
     Ok(ws)
 }

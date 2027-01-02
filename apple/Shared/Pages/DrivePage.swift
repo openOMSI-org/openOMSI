@@ -192,6 +192,7 @@ struct BusCard: View {
                 LoadingRow(text: "Reading the buses…")
             } else if store.noServerBus {
                 Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
+                MissingServerBuses()
             } else if let b = store.bus {
                 if store.picker != .bus {
                     BusPreview()
@@ -287,9 +288,10 @@ struct PaintSelect: View {
 
 // --- the duty ----------------------------------------------------------------------------------
 
-/// A trip without passengers (to or from the depot): its line is empty or it says so.
+/// A trip without passengers (to or from the depot): it says so, or it has no line and calls at
+/// two stops at most.
 func isDepotRun(_ x: TripInfo) -> Bool {
-    if x.line.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+    if x.shown.isEmpty && x.calls ?? 0 <= 2 { return true }
     let t = x.terminus.lowercased()
     return ["betriebsfahrt", "leerfahrt", "dienstfahrt", "not in service", "out of service", "hors service", "zjazd do zajezdni"].contains { t.contains($0) }
 }
@@ -442,7 +444,7 @@ struct TripsTable: View {
                 }
                 .frame(width: 58, alignment: .leading)
                 Group {
-                    if isDepotRun(x) { Text("Depot run").font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1) } else { LineBadge(line: x.line) }
+                    if isDepotRun(x) { Text("Depot run").font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1) } else if !x.shown.isEmpty { LineBadge(line: x.line) }
                 }
                 .frame(width: 70, alignment: .leading)
                 if !compact { Text(x.from).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
@@ -1051,6 +1053,7 @@ struct BusPicker: View {
             }
             if store.noServerBus {
                 Notice(text: String(localized: "The server offers none of the vehicles installed here"), kind: .danger)
+                MissingServerBuses()
             } else if list.isEmpty {
                 if show == "fav" { EmptyState(icon: "star", title: "No starred bus", text: "Star a bus to find it here.") } else { EmptyState(icon: "bus", title: "No bus found") }
             }

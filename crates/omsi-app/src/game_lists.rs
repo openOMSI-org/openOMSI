@@ -707,6 +707,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         | ListKind::BanList
         | ListKind::OnlineRules => return crate::player_list::items(app, kind),
         ListKind::Options(_) | ListKind::Vehicle(_) | ListKind::World(_) => {
+            if let Some(rows) = settings_view::found(app, kind) {
+                return rows;
+            }
             let Some((mut pages, tab)) = pages_of(app, kind) else {
                 return out;
             };
@@ -1212,7 +1215,8 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::PlaceMaker if verb == "depot" => {
             app.close_game_menu();
-            app.take_depot_bus(arg.trim());
+            let swap = app.menus.swap_pending;
+            app.take_depot_bus(arg.trim(), swap);
             None
         }
         ListKind::PlaceMaker => Some(ListKind::PlaceLivery(arg.to_string())),
@@ -1315,6 +1319,7 @@ mod rows;
 #[cfg(test)]
 mod rows_tests;
 mod saves;
+mod settings_view;
 mod shortcuts;
 mod streets;
 pub(crate) use dropdowns::*;

@@ -117,14 +117,14 @@ function Voices({ st, put, act, actions }) {
       <${Toggle} label="Passengers speak aloud" checked=${voice.speak} onChange=${(v) => put('voice.speak', v)} />
       ${speech.voices.map((m) => html`<${Model} key=${m.id} item=${m} act=${act} />`)}
       <div class="grid-2">
-        <${Field} label="Model"><${Select} raw value=${voice.model} options=${ready(speech.voices)} placeholder="Choose…" onChange=${(v) => put('voice.model', v)} /></${Field}>
+        <${Field} label="Model"><${Select} raw value=${voice.model || ready(speech.voices)[0]?.[0]} options=${ready(speech.voices)} placeholder="Choose…" onChange=${(v) => put('voice.model', v)} /></${Field}>
         <${Slider} label="Volume" value=${voice.volume} min=${0} max=${1} step=${0.05} format=${(v) => `${Math.round(v * 100)} %`} onChange=${(v) => put('voice.volume', v)} />
       </div>
       <${Toggle} label="Speak to the passengers through the microphone" checked=${voice.listen} onChange=${(v) => put('voice.listen', v)} />
       <div class="muted small">${t('Hold Alt+V to speak, or press Alt+T to write. The microphone is open only while you hold the key.')}</div>
       ${speech.ears.map((m) => html`<${Model} key=${m.id} item=${m} act=${act} />`)}
       <div class="grid-2">
-        <${Field} label="Model"><${Select} raw value=${voice.ears} options=${ready(speech.ears)} placeholder="Choose…" onChange=${(v) => put('voice.ears', v)} /></${Field}>
+        <${Field} label="Model"><${Select} raw value=${voice.ears || ready(speech.ears)[0]?.[0]} options=${ready(speech.ears)} placeholder="Choose…" onChange=${(v) => put('voice.ears', v)} /></${Field}>
       </div>
       <${Toggle} label="Use the graphics card" checked=${voice.gpu} onChange=${(v) => put('voice.gpu', v)} />
     </div>

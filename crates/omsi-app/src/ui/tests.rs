@@ -456,3 +456,24 @@ fn a_text_is_as_wide_the_second_time_it_is_measured() {
     assert_eq!(first, measure());
     assert!(first[0] < first[1] && first[0] < first[2], "{first:?}");
 }
+
+#[test]
+fn no_picture_of_the_map_before_is_shown_on_the_next_one() {
+    let mut ui = super::Ui::new().unwrap();
+    let label = super::Label {
+        tex: 1312,
+        w: 10,
+        h: 10,
+        used: 0,
+    };
+    ui.enter_scene(1);
+    ui.text.labels.insert(("Stop".into(), 12, [255; 4]), label);
+    ui.images.insert("page.png".into(), Some((1313, 4, 4)));
+    ui.mz.cover = Some(("cover".into(), 1314));
+    ui.enter_scene(1);
+    assert_eq!(ui.text.labels.len(), 1);
+    ui.enter_scene(2);
+    assert!(ui.text.labels.is_empty());
+    assert!(ui.images.is_empty());
+    assert!(ui.mz.cover.is_none());
+}
