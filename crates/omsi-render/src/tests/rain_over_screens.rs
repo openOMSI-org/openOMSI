@@ -44,6 +44,7 @@ fn changed_by_rain_on(
             shadow_size: 1024,
             fxaa: false,
             render_scale: 1.0,
+            no_enhanced: !enhanced,
             ..Default::default()
         },
     ))
