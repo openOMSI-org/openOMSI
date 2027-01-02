@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Choose where the game plays sound**: on a computer, use *Sound → Audio output* in the launcher or the game. If the chosen output is unavailable, the game uses the system default until the chosen device can play again. A device plugged in after the game starts can also restore sound.
+
 - **Choose how much of the map is loaded before you start**: *Tiles loaded before the start*, under *World & memory*,
   makes the loading screen wait for 49, 81, 169 or 225 tiles instead of 25, so that the scenery no longer appears
   around you in the first minutes. It is off by default, never loads more than the view distance covers, and a nearly

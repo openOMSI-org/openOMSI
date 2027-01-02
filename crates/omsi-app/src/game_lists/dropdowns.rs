@@ -178,6 +178,11 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
             }
             v
         }
+        super::audio_outputs::ACTION => {
+            let (items, selected) = super::audio_outputs::choices(app);
+            current = selected;
+            items
+        }
         key if key.starts_with("sel ") => {
             let key = &key[4..];
             let (options, at, _) = select_state(&settings_file(), key);
@@ -914,6 +919,9 @@ pub(super) fn sync_live(app: &mut App) {
     }
     if let Some(a) = app.sound.audio.as_ref() {
         a.set_doppler(s.doppler);
+        if !crate::platform::MOBILE {
+            a.set_output_device(&s.audio_output);
+        }
     }
     if let Some(t) = app.session.traffic.as_mut() {
         t.set_incidents_frequency(omsi_sim::incidents::Frequency::parse(&s.ai_incidents));

@@ -617,9 +617,7 @@ pub(crate) struct MenuState {
     pub(crate) graphics_apply: Option<crate::game_lists::GraphicsApply>,
     /// The resume-time confirmation popup over the pause menu: `Some(apply)` is its chosen button.
     pub(crate) graphics_popup: Option<bool>,
-    /// The open settings window's page titles, kept for a moment (asked every frame, see
-    /// `game_lists::page_titles`).
-    pub(crate) page_titles: std::cell::RefCell<crate::game_lists::TitlesCache>,
+    pub(crate) settings_cache: crate::game_lists::SettingsCache,
     /// Installed weather names, loaded once for online snapshots or local administration.
     pub(crate) online_weather: std::cell::OnceCell<Vec<(String, String)>>,
     /// (manufacturer, type) of each vehicle of `vehicle_list`, by its path.

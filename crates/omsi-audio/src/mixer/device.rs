@@ -6,6 +6,7 @@
 use super::headset::is_headset;
 use super::render::{MixerCell, Reverb, Shared};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
@@ -44,12 +45,13 @@ impl DeviceThread {
         shared: Arc<Shared>,
         mixer: Arc<MixerCell>,
         reopen: Arc<AtomicBool>,
+        output_id: Arc<parking_lot::Mutex<String>>,
     ) -> Option<DeviceThread> {
         let (open_tx, open_rx) = mpsc::channel::<()>();
         let (done_tx, done_rx) = mpsc::channel();
         let join = std::thread::Builder::new()
             .name("audio device".into())
-            .spawn(move || run(open_rx, done_tx, &shared, &mixer, &reopen))
+            .spawn(move || run(open_rx, done_tx, &shared, &mixer, &reopen, &output_id))
             .ok()?;
         Some(DeviceThread {
             open: Some(open_tx),
@@ -98,37 +100,95 @@ fn run(
     shared: &Arc<Shared>,
     mixer: &Arc<MixerCell>,
     reopen: &Arc<AtomicBool>,
+    output_id: &Arc<parking_lot::Mutex<String>>,
 ) {
-    let mut stream: Option<cpal::Stream> = None;
+    let mut stream: Option<OutputStream> = None;
     // The default device's name the watcher saw last (from the first stream on; no stream
     // at the start, no watching).
     let mut watched: Option<String> = None;
     let mut retry = Retry::default();
     let mut next_look = Instant::now() + Duration::from_secs(2);
     let mut latency_written = false;
+    let mut selected_available = false;
+    let mut using_default = true;
+    let mut retry_selected_at = None;
+    let mut previous_selection = String::new();
+    let mut warned = false;
     loop {
         match open.recv_timeout(next_look.saturating_duration_since(Instant::now())) {
             Ok(()) => {
-                // (the old stream first: some drivers give a device to one stream at a time)
+                let selected = output_id.lock().clone();
+                let chosen = output_device(&selected);
+                let selected_exists = chosen.is_some();
+                let same_selection = selected == previous_selection;
+                if !same_selection {
+                    warned = false;
+                    previous_selection.clone_from(&selected);
+                }
+                let default = cpal::default_host().default_output_device();
+                let default_key = default.as_ref().and_then(chosen_device_id);
+                if let Some(active) = stream.as_ref().filter(|active| {
+                    using_default
+                        && same_selection
+                        && !selected.is_empty()
+                        && active.id.is_some()
+                        && default_key == active.id
+                        && !active.failed.load(Ordering::Relaxed)
+                }) {
+                    let mut name = active.name.clone();
+                    if let Some(chosen) = chosen {
+                        if active.id.as_deref() == Some(selected.as_str()) {
+                            using_default = false;
+                            warned = false;
+                        } else {
+                            match replace_with_ready_stream(
+                                &mut stream,
+                                open_stream(mixer, reopen, chosen)
+                                    .and_then(OutputStream::wait_for_audio),
+                            ) {
+                                Ok(candidate) => {
+                                    name.clone_from(&candidate.name);
+                                    candidate.activate(shared, reopen);
+                                    using_default = false;
+                                    warned = false;
+                                    latency_written = false;
+                                }
+                                Err(why) => warn_selected(&mut warned, &why),
+                            }
+                        }
+                    }
+                    selected_available = selected_exists;
+                    retry_selected_at =
+                        (using_default && selected_exists).then(|| Instant::now() + RETRY_MOST);
+                    let _ = opened.send(Some(name));
+                    continue;
+                }
+                // Some drivers allow only one stream on a device.
                 stream = None;
-                CALL_FRAMES.store(0, Ordering::Relaxed);
                 latency_written = false;
-                let name = match open_default(shared, mixer, reopen) {
-                    Ok((s, name)) => {
+                retry_selected_at = None;
+                let name = match open_device(mixer, reopen, chosen, default, &mut warned) {
+                    Ok((output, fell_back)) => {
                         let failed = retry.opened();
                         if failed > 0 {
                             log::info!("audio: output back after {failed} failed attempts");
                         }
-                        stream = Some(s);
+                        output.activate(shared, reopen);
+                        let name = output.name.clone();
+                        watched = if fell_back {
+                            output.id.clone()
+                        } else {
+                            default_key
+                        };
+                        stream = Some(output);
+                        using_default = fell_back;
+                        retry_selected_at =
+                            (fell_back && selected_exists).then(|| Instant::now() + RETRY_MOST);
                         Some(name)
                     }
                     Err(why) => {
                         // (at the start, no device: nothing played, nothing to try again)
-                        let write = if watched.is_some() {
-                            retry.failed(Instant::now())
-                        } else {
-                            true
-                        };
+                        let write = retry.failed(Instant::now());
                         if write {
                             log::warn!("audio: {why}");
                         } else {
@@ -137,12 +197,10 @@ fn run(
                         None
                     }
                 };
-                if watched.is_none() {
-                    if let Some(n) = &name {
-                        watched = Some(n.clone());
-                        next_look = Instant::now() + Duration::from_secs(2);
-                    }
+                if name.is_some() {
+                    next_look = Instant::now() + Duration::from_secs(2);
                 }
+                selected_available = selected_exists;
                 let _ = opened.send(name);
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -161,19 +219,41 @@ fn run(
                 if retry.due(Instant::now()) {
                     reopen.store(true, Ordering::Relaxed);
                 }
-                if let Some(current) = watched.as_mut() {
+                let selected = output_id.lock().clone();
+                let current_default = default_output_key();
+                let default_changed = current_default != watched;
+                if default_changed {
+                    watched = current_default;
+                }
+                if !selected.is_empty() {
+                    let available = output_device(&selected).is_some();
+                    if should_reopen(
+                        selected_available,
+                        available,
+                        using_default,
+                        default_changed,
+                    ) {
+                        reopen.store(true, Ordering::Relaxed);
+                    }
+                    selected_available = available;
+                    if using_default
+                        && available
+                        && retry_selected_at.is_some_and(|at| Instant::now() >= at)
+                    {
+                        reopen.store(true, Ordering::Relaxed);
+                        retry_selected_at = Some(Instant::now() + RETRY_MOST);
+                    }
+                }
+                if selected.is_empty()
+                    && should_reopen(false, false, using_default, default_changed)
+                {
+                    reopen.store(true, Ordering::Relaxed);
+                }
+                if selected.is_empty() || using_default {
                     let device = cpal::default_host().default_output_device();
                     // (headphones in the same device's socket keep its name)
                     let headset = device.as_ref().is_some_and(is_headset);
                     shared.headset.store(headset, Ordering::Relaxed);
-                    let name = device
-                        .and_then(|d| d.description().ok())
-                        .map(|d| d.name().to_string())
-                        .unwrap_or_default();
-                    if name != *current {
-                        *current = name;
-                        reopen.store(true, Ordering::Relaxed);
-                    }
                 }
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -182,24 +262,159 @@ fn run(
     drop(stream);
 }
 
-/// A stream on the system's default output device, mixing from `mixer`, with the device's
-/// name; why there is none (written by the caller, which knows whether it is news).
-fn open_default(
-    shared: &Arc<Shared>,
+fn should_reopen(
+    was_selected_available: bool,
+    selected_available: bool,
+    using_default: bool,
+    default_changed: bool,
+) -> bool {
+    if using_default {
+        default_changed || (!was_selected_available && selected_available)
+    } else {
+        was_selected_available && !selected_available
+    }
+}
+
+fn open_device(
     mixer: &Arc<MixerCell>,
     reopen: &Arc<AtomicBool>,
-) -> Result<(cpal::Stream, String), String> {
-    let host = cpal::default_host();
-    let Some(dev) = host.default_output_device() else {
-        return Err("no output device".into());
-    };
+    chosen: Option<cpal::Device>,
+    default: Option<cpal::Device>,
+    warned: &mut bool,
+) -> Result<(OutputStream, bool), String> {
+    let chosen_id = chosen.as_ref().and_then(chosen_device_id);
+    let default = default.filter(|device| {
+        chosen_id
+            .as_ref()
+            .is_none_or(|id| chosen_device_id(device).as_ref() != Some(id))
+    });
+    let mut selected_failure = None;
+    let result = try_selected_then_default(chosen, default, |device| {
+        let is_selected = chosen_id.is_some() && chosen_device_id(&device) == chosen_id;
+        open_stream(mixer, reopen, device).inspect_err(|why| {
+            if is_selected {
+                selected_failure = Some(why.clone());
+            }
+        })
+    });
+    if let Ok((_, fell_back)) = &result {
+        if !fell_back {
+            *warned = false;
+        } else if let Some(why) = selected_failure {
+            warn_selected(warned, &why);
+        }
+    }
+    result
+}
+
+fn replace_with_ready_stream<T>(
+    stream: &mut Option<T>,
+    candidate: Result<T, String>,
+) -> Result<&T, String> {
+    Ok(stream.insert(candidate?))
+}
+
+fn warn_selected(warned: &mut bool, why: &str) {
+    if !std::mem::replace(warned, true) {
+        log::warn!("audio: using the system default after the selected output failed: {why}");
+    }
+}
+
+fn try_selected_then_default<T, R>(
+    selected: Option<T>,
+    default: Option<T>,
+    mut open: impl FnMut(T) -> Result<R, String>,
+) -> Result<(R, bool), String> {
+    let mut failures = Vec::new();
+    if let Some(device) = selected {
+        match open(device) {
+            Ok(result) => return Ok((result, false)),
+            Err(error) => failures.push(error),
+        }
+    }
+    if let Some(device) = default {
+        match open(device) {
+            Ok(result) => return Ok((result, true)),
+            Err(error) => failures.push(error),
+        }
+    }
+    Err(if failures.is_empty() {
+        "no output device".into()
+    } else {
+        failures.join("; ")
+    })
+}
+
+fn chosen_device_id(device: &cpal::Device) -> Option<String> {
+    device.id().ok().map(|id| id.to_string())
+}
+
+fn default_output_key() -> Option<String> {
+    cpal::default_host()
+        .default_output_device()
+        .and_then(|device| chosen_device_id(&device))
+}
+
+struct OutputStream {
+    _stream: cpal::Stream,
+    id: Option<String>,
+    name: String,
+    rate: u32,
+    channels: usize,
+    headset: bool,
+    active: Arc<AtomicBool>,
+    ready: Arc<AtomicBool>,
+    failed: Arc<AtomicBool>,
+}
+
+impl OutputStream {
+    fn wait_for_audio(self) -> Result<Self, String> {
+        // Some backends return from play before the device has started.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !self.failed.load(Ordering::Relaxed) {
+            if self.ready.load(Ordering::Relaxed) {
+                return Ok(self);
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Err(format!("no audio callback on {}", self.name))
+    }
+
+    fn activate(&self, shared: &Shared, reopen: &AtomicBool) {
+        CALL_FRAMES.store(0, Ordering::Relaxed);
+        shared.sample_rate.store(self.rate, Ordering::Relaxed);
+        shared.channels.store(self.channels, Ordering::Relaxed);
+        shared.headset.store(self.headset, Ordering::Relaxed);
+        self.active.store(true, Ordering::SeqCst);
+        if self.failed.load(Ordering::SeqCst) {
+            reopen.store(true, Ordering::Relaxed);
+        }
+        log::info!(
+            "audio: playing on {} ({} Hz, {} channels{})",
+            self.name,
+            self.rate,
+            self.channels,
+            if self.headset { ", headphones" } else { "" }
+        );
+    }
+}
+
+fn open_stream(
+    mixer: &Arc<MixerCell>,
+    reopen: &Arc<AtomicBool>,
+    dev: cpal::Device,
+) -> Result<OutputStream, String> {
     // cpal's own default device cannot be opened again after a change (RustAudio/cpal#1402)
     #[cfg(windows)]
     let dev = dev
         .id()
         .ok()
-        .and_then(|id| host.device_by_id(&id))
+        .and_then(|id| cpal::default_host().device_by_id(&id))
         .unwrap_or(dev);
+    let id = chosen_device_id(&dev);
     let name = dev
         .description()
         .map(|d| d.name().to_string())
@@ -208,10 +423,14 @@ fn open_default(
         .default_output_config()
         .map_err(|e| format!("no output config on {name}: {e}"))?;
     let (rate, ch) = (cfg.sample_rate(), cfg.channels().max(1) as usize);
-    shared.sample_rate.store(rate, Ordering::Relaxed);
-    shared.channels.store(ch, Ordering::Relaxed);
     let headset = is_headset(&dev);
-    shared.headset.store(headset, Ordering::Relaxed);
+    let active = Arc::new(AtomicBool::new(false));
+    let plays = active.clone();
+    let report_errors = active.clone();
+    let ready = Arc::new(AtomicBool::new(false));
+    let callback_ready = ready.clone();
+    let failed = Arc::new(AtomicBool::new(false));
+    let stream_failed = failed.clone();
     let cell = mixer.clone();
     let lost = reopen.clone();
     let mut errors = StreamErrors::new(Instant::now());
@@ -222,6 +441,11 @@ fn open_default(
     let stream = dev.build_output_stream(
         cfg.config(),
         move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+            if !plays.load(Ordering::Acquire) {
+                callback_ready.store(true, Ordering::Relaxed);
+                data.fill(0.0);
+                return;
+            }
             let t = info.timestamp();
             if let Some(d) = t.playback.checked_duration_since(t.callback) {
                 OUT_LATENCY_US.store(d.as_micros() as u32, Ordering::Relaxed);
@@ -250,7 +474,13 @@ fn open_default(
                 ),
             );
             if step.lost {
-                lost.store(true, Ordering::Relaxed);
+                stream_failed.store(true, Ordering::SeqCst);
+                if report_errors.load(Ordering::SeqCst) {
+                    lost.store(true, Ordering::Relaxed);
+                }
+            }
+            if !report_errors.load(Ordering::Acquire) {
+                return;
             }
             match step.log {
                 Some(0) => log::warn!("audio stream error: {e}"),
@@ -263,21 +493,43 @@ fn open_default(
         },
         None,
     );
-    match stream {
-        Ok(s) => {
-            if let Err(e) = s.play() {
-                log::warn!("audio: cannot start stream: {e}");
-            }
-            log::info!(
-                "audio: playing on {name} ({} Hz, {} channels{})",
-                rate,
-                cfg.channels(),
-                if headset { ", headphones" } else { "" }
-            );
-            Ok((s, name))
-        }
-        Err(e) => Err(format!("cannot open stream on {name}: {e}")),
+    let stream = stream.map_err(|e| format!("cannot open stream on {name}: {e}"))?;
+    stream
+        .play()
+        .map_err(|e| format!("cannot start stream on {name}: {e}"))?;
+    Ok(OutputStream {
+        _stream: stream,
+        id,
+        name,
+        rate,
+        channels: ch,
+        headset,
+        active,
+        ready,
+        failed,
+    })
+}
+
+fn output_device(id: &str) -> Option<cpal::Device> {
+    if id.is_empty() {
+        return None;
     }
+    let id = cpal::DeviceId::from_str(id).ok()?;
+    cpal::default_host().device_by_id(&id)
+}
+
+pub(super) fn output_devices() -> Vec<(String, String)> {
+    cpal::default_host()
+        .output_devices()
+        .into_iter()
+        .flatten()
+        .filter_map(|device| {
+            Some((
+                device.id().ok()?.to_string(),
+                device.description().ok()?.name().to_string(),
+            ))
+        })
+        .collect()
 }
 
 /// The first try again this long after opening failed...
@@ -401,6 +653,53 @@ impl StreamErrors {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selected_stream_failure_uses_the_default_device() {
+        let mut tried = Vec::new();
+        let opened = try_selected_then_default(Some("selected"), Some("default"), |device| {
+            tried.push(device);
+            if device == "selected" {
+                Err("cannot open selected".into())
+            } else {
+                Ok("stream")
+            }
+        });
+        assert_eq!(tried, ["selected", "default"]);
+        assert_eq!(opened, Ok(("stream", true)));
+    }
+
+    #[test]
+    fn a_failed_preferred_output_retry_keeps_the_playing_stream() {
+        let mut active = Some("default");
+        let error = replace_with_ready_stream(&mut active, Err("device busy".into()));
+        assert_eq!(error, Err("device busy".into()));
+        assert_eq!(active, Some("default"));
+        assert_eq!(
+            replace_with_ready_stream(&mut active, Ok("selected")),
+            Ok(&"selected")
+        );
+        assert_eq!(active, Some("selected"));
+    }
+
+    #[test]
+    fn the_system_default_is_opened_when_no_device_is_selected() {
+        let opened = try_selected_then_default(None, Some("default"), |device| Ok(device));
+        assert_eq!(opened, Ok(("default", true)));
+    }
+
+    #[test]
+    fn the_default_is_reopened_while_a_selected_device_is_missing() {
+        assert!(should_reopen(false, false, true, true));
+    }
+
+    #[test]
+    fn a_selected_device_unplug_and_replug_both_reopen_the_stream() {
+        assert!(should_reopen(true, false, false, false));
+        assert!(should_reopen(false, true, true, false));
+        assert!(!should_reopen(true, false, true, false));
+        assert!(!should_reopen(true, true, false, true));
+    }
 
     #[test]
     fn a_slow_device_does_not_hold_the_frame_or_lose_a_second_change() {

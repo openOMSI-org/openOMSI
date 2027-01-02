@@ -805,6 +805,12 @@ _version: 2
   en: "Arrow keys only"
 "Volume":
   en: "Volume"
+"Audio output":
+  en: "Audio output"
+"System default":
+  en: "System default"
+"Saved output unavailable":
+  en: "Saved output unavailable"
 "Doppler effect":
   en: "Doppler effect"
 "3D sound for headphones":
@@ -11514,6 +11520,8 @@ _version: 2
   en: "This map uses objects or roads that are not installed. The game leaves them out. Install the add-ons they come from."
 "No answer that helps? Open a GitHub issue: the report and the end of the log are already in it. Read it through before you send it.":
   en: "No answer that helps? Open a GitHub issue: the report and the end of the log are already in it. Read it through before you send it."
+"Where the game plays its sound":
+  en: "Where the game plays its sound"
 "Very high":
   en: "Very high"
 "Textures":

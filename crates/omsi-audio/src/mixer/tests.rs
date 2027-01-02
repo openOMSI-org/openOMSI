@@ -364,7 +364,7 @@ fn a_recording_goes_by_the_sound_it_mixed() {
 #[test]
 fn follows_the_output_device() {
     let e = AudioEngine::new();
-    if !e.enabled {
+    if !e.device.lock().playing {
         return;
     }
     let before = e.device.lock().name.clone();

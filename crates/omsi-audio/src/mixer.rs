@@ -274,6 +274,7 @@ pub struct AudioEngine {
     /// Set when the stream fails (its device went away) or the system's default output
     /// changed (the device thread looks every two seconds).
     reopen: Arc<AtomicBool>,
+    output_id: Arc<Mutex<String>>,
     /// Clips by file; `None` for a file that is missing or unreadable (not tried again). With
     /// when each was last asked for (see `trim_clips`).
     clips: Arc<Mutex<HashMap<PathBuf, (Option<Arc<Clip>>, std::time::Instant)>>>,
@@ -392,6 +393,7 @@ impl AudioEngine {
                 opened: std::time::Instant::now(),
             }),
             reopen: Arc::new(AtomicBool::new(false)),
+            output_id: Arc::new(Mutex::new(String::new())),
             clips: Default::default(),
             last_trim: Mutex::new(std::time::Instant::now()),
             loading: Default::default(),
@@ -466,13 +468,16 @@ impl AudioEngine {
         crate::recorded::prepare();
         crate::cry::prepare();
         let mut engine = AudioEngine::with_mixer(48_000, 2, muted(), false, false);
+        let output_id = Arc::new(Mutex::new(String::new()));
         let thread = device::DeviceThread::start(
             engine.shared.clone(),
             engine.mixer.clone(),
             engine.reopen.clone(),
+            output_id.clone(),
         );
         let name = thread.as_ref().and_then(|t| t.open());
-        engine.enabled = name.is_some();
+        engine.enabled = thread.is_some();
+        engine.output_id = output_id;
         *engine.device.get_mut() = DeviceState {
             thread,
             playing: name.is_some(),
@@ -526,6 +531,17 @@ impl AudioEngine {
                 d.playing = false;
             }
         }
+    }
+
+    /// Select a specific output device by its CPAL device ID; an empty ID follows the system default.
+    pub fn set_output_device(&self, id: &str) {
+        let mut current = self.output_id.lock();
+        if current.as_str() == id {
+            return;
+        }
+        current.clear();
+        current.push_str(id);
+        self.reopen.store(true, Ordering::Relaxed);
     }
 
     /// Sounds are heard or mixed: not without a device, nor while its last one is gone.
@@ -875,6 +891,11 @@ impl AudioEngine {
         g.take_back();
         g.live.len()
     }
+}
+
+/// The available audio outputs as stable device IDs and display names.
+pub fn output_devices() -> Vec<(String, String)> {
+    device::output_devices()
 }
 
 #[cfg(test)]

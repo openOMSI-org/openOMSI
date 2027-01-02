@@ -637,6 +637,7 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
         slider_row(app, "vol_announce", "Announcements", "How loud the stop announcements of the bus you drive are", &pct),
         switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
+        (!crate::platform::MOBILE).then(|| super::audio_outputs::row(app)),
         select_row(file, "audio_headphones", "3D sound for headphones", "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output"),
         switch_row(app, "audio_acoustics", "Buildings and echoes", "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo"),
         switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
@@ -764,12 +765,18 @@ pub(crate) fn tab_of(app: &App, kind: ListKind, title: &str) -> usize {
         .unwrap_or(0)
 }
 
+#[derive(Default)]
+pub(crate) struct SettingsCache {
+    titles: std::cell::RefCell<TitlesCache>,
+    pub(crate) audio_outputs: super::audio_outputs::AudioOutputs,
+}
+
 /// The page titles of the settings window last asked for: its kind, whether the VR
-/// navigator was offered, when, and the answer (`MenuState::page_titles`).
-pub(crate) type TitlesCache = Option<(ListKind, bool, std::time::Instant, (Vec<String>, usize))>;
+/// navigator was offered, when, and the answer (`SettingsCache::titles`).
+type TitlesCache = Option<(ListKind, bool, std::time::Instant, (Vec<String>, usize))>;
 
 pub(crate) fn forget_page_titles(app: &App) {
-    *app.menus.page_titles.borrow_mut() = None;
+    *app.menus.settings_cache.titles.borrow_mut() = None;
 }
 
 /// The titles of the pages of an open settings window and the one shown.
@@ -780,7 +787,8 @@ pub(crate) fn page_titles(app: &App, kind: &ListKind) -> Option<(Vec<String>, us
     let vr_nav_available = app.vr_active() && app.player.is_some();
     if let Some(hit) = app
         .menus
-        .page_titles
+        .settings_cache
+        .titles
         .borrow()
         .as_ref()
         .filter(|(k, vr, t, _)| {
@@ -795,7 +803,7 @@ pub(crate) fn page_titles(app: &App, kind: &ListKind) -> Option<(Vec<String>, us
         pages.iter().map(|p| p.0.to_string()).collect::<Vec<_>>(),
         tab,
     );
-    *app.menus.page_titles.borrow_mut() = Some((
+    *app.menus.settings_cache.titles.borrow_mut() = Some((
         kind.clone(),
         vr_nav_available,
         std::time::Instant::now(),
