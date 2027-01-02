@@ -24,6 +24,8 @@ pub(crate) struct DryShading {
     snow_sets: [Set; 3],
     /// The classic and the plain dry picture's, with the `SIMPLE` shading beside it.
     simple_sets: [Set; 2],
+    /// Enhanced's shading for every weather, where the start made the dry one in its place.
+    every_weather: Set,
 }
 
 /// The weather a set of pipelines leaves code out for.
@@ -59,6 +61,7 @@ impl Look {
 #[derive(Default)]
 pub(crate) struct Set {
     asked: AtomicBool,
+    finished: Arc<AtomicBool>,
     pub(crate) made: Arc<OnceLock<PassPipelines>>,
 }
 
@@ -72,6 +75,7 @@ impl Set {
         // (the tests compare pictures: they make the set themselves, `make_now`)
         if !cfg!(test) && !self.asked.swap(true, Ordering::Relaxed) {
             let (made, make) = (self.made.clone(), job());
+            let finished = self.finished.clone();
             let thread = std::thread::Builder::new()
                 .name("renderer later shading".into())
                 .stack_size(STACK)
@@ -82,9 +86,11 @@ impl Set {
                         // (a phone ends the app without a word: half a minute's compiling was lost)
                         crate::pipeline_cache::save();
                     }
+                    finished.store(true, Ordering::Release);
                 });
             if let Err(e) = thread {
                 log::warn!("renderer: no thread for a later shading: {e}");
+                self.finished.store(true, Ordering::Release);
             }
         }
         self.made.get()
@@ -140,7 +146,39 @@ impl DryShading {
             rain_sets: Default::default(),
             snow_sets: Default::default(),
             simple_sets: Default::default(),
+            every_weather: Default::default(),
         })
+    }
+
+    /// The start made Enhanced's dry set in the place of the full one.
+    pub(crate) fn starts_with(&self, dry: &PassPipelines) {
+        let set = &self.sets[Look::Enhanced as usize];
+        set.asked.store(true, Ordering::Relaxed);
+        let _ = set.made.set(dry.clone());
+    }
+
+    /// The full set, where the start made the dry one in its place.
+    pub(crate) fn every_weather(&self) -> Option<&PassPipelines> {
+        self.every_weather.made.get()
+    }
+
+    pub(crate) fn ask_every_weather(&self, device: &wgpu::Device, dry: &PassPipelines) -> bool {
+        self.every_weather.get(|| {
+            let (scene, device, dry) = (self.scene.clone(), device.clone(), dry.clone());
+            let (msaa, format) = (self.msaa, self.format);
+            move || {
+                make(
+                    scene,
+                    &device,
+                    &dry,
+                    msaa,
+                    format,
+                    Look::Enhanced,
+                    Weather::Any,
+                )
+            }
+        });
+        self.every_weather.finished.load(Ordering::Acquire)
     }
 
     /// The dry set standing in for `full`, once it is made; for a `simple` frame with the
@@ -166,6 +204,9 @@ impl DryShading {
                 move || make_simple(scene, &device, &dry, msaa, format, look)
             });
             return Some(simple.unwrap_or(dry));
+        }
+        if self.lacks_weather(device, full) {
+            return Some(dry);
         }
         Some(self.unlit(&self.sets[Look::Unlit as usize], device, dry))
     }
@@ -193,6 +234,9 @@ impl DryShading {
         look: Look,
         reflections: bool,
     ) -> Option<&PassPipelines> {
+        if self.lacks_weather(device, full) {
+            return None;
+        }
         let (msaa, format) = (self.msaa, self.format);
         let rainy = self.rain_sets[rain_set(look, reflections)].get(|| {
             let (scene, device, full) = (self.scene.clone(), device.clone(), full.clone());
@@ -205,6 +249,12 @@ impl DryShading {
         Some(self.unlit(set, device, rainy))
     }
 
+    /// The start made the dry set in the place of the full one, which comes before any other:
+    /// rain or snow may begin at any moment.
+    fn lacks_weather(&self, device: &wgpu::Device, full: &PassPipelines) -> bool {
+        full.weather == Weather::Dry && !self.ask_every_weather(device, full)
+    }
+
     /// The set for a `snowy_frame` standing in for `full`, once it is made.
     pub(crate) fn get_snowy(
         &self,
@@ -212,6 +262,9 @@ impl DryShading {
         full: &PassPipelines,
         look: Look,
     ) -> Option<&PassPipelines> {
+        if self.lacks_weather(device, full) {
+            return None;
+        }
         let (msaa, format) = (self.msaa, self.format);
         let [lit, unlit, plain] = &self.snow_sets;
         let set = if look == Look::Enhanced { lit } else { plain };
@@ -484,7 +537,8 @@ fn make(
     let started = std::time::Instant::now();
     match weather {
         Weather::Snow => scene.snow = Some(look),
-        _ => scene.dry = Some(look),
+        Weather::Dry => scene.dry = Some(look),
+        Weather::Rain | Weather::Any => {}
     }
     let (format, fs) = if look == Look::Enhanced {
         (HDR_FORMAT, "fs_enhanced")

@@ -382,6 +382,7 @@ impl App {
                 8.0,
             ));
         }
+        let session = self.args.bus.is_some() || self.args.cam.is_some() || self.args.no_menu;
         let start = match crate::startup::RendererStart::begin(
             self.gfx.instance.as_mut().expect("graphics instance"),
             &window,
@@ -391,6 +392,7 @@ impl App {
                     self.args.size == crate::cli::DEFAULT_SIZE,
                     bootstrap.resolution,
                 ),
+                starts_dry: session && self.net.lan.is_none() && starts_dry(&self.args),
                 ..self.args.session_settings.render_options(&self.settings)
             },
         ) {
@@ -437,7 +439,6 @@ impl App {
         // the map of a session given on the command line is opened meanwhile (it needs no
         // renderer; a player joining another's game takes the host's world first, so not
         // that one)
-        let session = self.args.bus.is_some() || self.args.cam.is_some() || self.args.no_menu;
         let world =
             (session && !self.args.all && self.args.radius.is_none() && self.net.lan.is_none())
                 .then(|| {
@@ -906,6 +907,20 @@ impl App {
             }
             None => None,
         };
+        let dry = self.session.weather.as_ref().is_none_or(|w| is_dry(w, self.session.wetness));
+        if progress.is_none() && !renderer.ready_for_weather(dry) {
+            self.gfx.loading.update(
+                Phase::Shaders,
+                omsi_ui::tr("Compiling shaders"),
+                omsi_ui::tr("Building graphics pipelines"),
+                Progress::Indeterminate,
+            );
+            self.renderer = Some(renderer);
+            self.scene = Some(scene);
+            self.present_loading();
+            self.cam.starting = Some(cam);
+            return false;
+        }
         let Some((done, total)) = progress else {
             let w = self.world.clone().expect("world");
             log::info!(

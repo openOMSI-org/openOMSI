@@ -122,7 +122,12 @@ impl Mirror {
             .filter(|id| !m.drawn_cars.contains(&id.raw()))
             .collect();
         m.waiting = (0, 0, 0);
+        m.ahead.upload_one(world, renderer, scene);
+        let started = Instant::now();
         for tid in new {
+            if started.elapsed() >= NEWCOMERS {
+                break;
+            }
             let id = tid.raw();
             let Some(row) = table.get(tid) else { continue };
             let Some(look) = table.look(row) else {
@@ -172,6 +177,19 @@ impl Mirror {
                     .iter()
                     .position(|p| p.name.trim().eq_ignore_ascii_case(&paint))
             };
+            let painted = |ty: &VehicleType| scheme.filter(|i| *i < ty.paint_schemes.len());
+            let mut pictures = vec![(ty.clone(), painted(&ty))];
+            if !alone {
+                let parts = t.trailer_chain(&ty).into_iter();
+                pictures.extend(parts.map(|(part, _)| {
+                    let scheme = painted(&part);
+                    (part, scheme)
+                }));
+            }
+            if !m.ahead.ready(pictures, world, renderer) {
+                m.waiting.1 += 1;
+                continue;
+            }
             t.add_mirror_car(
                 world,
                 id as u64,
