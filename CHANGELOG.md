@@ -1090,6 +1090,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Trips that carry passengers are no longer called *Depot run***: on maps that give their trips no line number,
+  the launcher took every trip for a run without passengers and a random duty never chose one.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
