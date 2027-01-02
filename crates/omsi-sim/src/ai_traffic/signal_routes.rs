@@ -5,6 +5,9 @@ use super::*;
 use hashbrown::HashMap;
 use omsi_map::ailists::SignalRoute;
 
+#[cfg(test)]
+mod tests;
+
 /// How far past its braking distance (m) a train asks for the track, and how far it looks.
 const ASK_BEFORE: f32 = 60.0;
 const LOOK: f32 = 1000.0;
@@ -166,6 +169,11 @@ impl SignalRoutes {
     }
 }
 
+/// How far from its origin (m) a train asks for the track of a signal.
+fn ask_reach(st: &AiState) -> f32 {
+    st.front + st.speed * st.speed / (2.0 * st.decel.max(0.3)) + ASK_BEFORE
+}
+
 impl Route {
     fn holder(&self, now: f32) -> Option<Grant> {
         self.held.filter(|g| g.past || now - g.seen < KEPT)
@@ -193,6 +201,9 @@ impl TrafficSim {
             return;
         }
         let now = self.time;
+        for i in 0..self.cars.len() {
+            self.set_points(i);
+        }
         for r in 0..self.signal_routes.routes.len() {
             if let Some(grant) = self.signal_routes.routes[r].holder(now) {
                 self.signal_routes.routes[r].held = self.still_needed(r, grant);
@@ -207,6 +218,33 @@ impl TrafficSim {
         (self.signal_routes.waiting).retain(|id, _| index.contains_key(id));
     }
 
+    /// A train without a route chooses its way as far as it looks for signals, along the track it
+    /// was granted.
+    fn set_points(&mut self, i: usize) {
+        let c = &self.cars[i];
+        if !c.is_train() || !c.state.route.is_empty() {
+            return;
+        }
+        let (id, now, net) = (c.id, self.time, &self.net);
+        let mut routes = self.signal_routes.routes.iter();
+        let held = routes.find(|r| r.holder(now).is_some_and(|g| g.train == id));
+        let on = |lane: usize| {
+            held.zip(net.lanes[lane].key)
+                .is_some_and(|(r, k)| r.paths.iter().any(|p| p.0 == (k.id, k.path)))
+        };
+        let st = &mut self.cars[i].state;
+        st.plan_far(net, ask_reach(st) + LOOK, on);
+    }
+
+    /// The way of a train as far as it is decided.
+    fn signal_way(&self, st: &AiState, reach: f32) -> Vec<(usize, f32)> {
+        if st.route.is_empty() {
+            self.way_lanes(st, reach)
+        } else {
+            self.train_way(st, reach)
+        }
+    }
+
     /// The grant of route `r` as its train stands now, `None` once it is through or gone.
     fn still_needed(&self, r: usize, mut grant: Grant) -> Option<Grant> {
         let route = &self.signal_routes.routes[r];
@@ -214,7 +252,7 @@ impl TrafficSim {
         let (lanes, all) = self.train_track(c);
         let paths: Vec<Path> = lanes.into_iter().filter_map(|l| self.path(l)).collect();
         let under = route.first_under(&paths);
-        let way = self.train_way(&c.state, c.state.front + LOOK);
+        let way = self.signal_way(&c.state, c.state.front + LOOK);
         let first = (way.iter()).find(|w| self.path(w.0).is_some_and(|p| p.0 == route.pieces[0]));
         // (the signal can stand on the route's first piece)
         let signal = first.map(|w| self.signal_place(route.signal, &way, w.1).unwrap_or(w.1));
@@ -252,7 +290,7 @@ impl TrafficSim {
         if over.iter().any(holds) {
             return None;
         }
-        let way = self.train_way(&c.state, c.state.front + LOOK);
+        let way = self.signal_way(&c.state, c.state.front + LOOK);
         let ids = self.piece_ids(&way);
         let &(here, start) = ids.first()?;
         let matched = |&r: &usize| {
@@ -264,7 +302,10 @@ impl TrafficSim {
                     .unwrap_or(start)
             };
             let asks = at == 0 && place(start) - c.state.front >= -0.5;
-            let free = || holder(r).is_none() && sys.others(r, Some(c.id), now).next().is_none();
+            // (one still before its signal can stop there)
+            let free = || {
+                holder(r).is_none_or(|g| !g.past) && sys.others(r, Some(c.id), now).all(|g| !g.past)
+            };
             (!asks && free()).then_some((same, r))
         };
         let (_, r) = over.iter().filter_map(matched).max()?;
@@ -289,10 +330,10 @@ impl TrafficSim {
         let (st, id, now) = (&c.state, c.id, self.time);
         // (nobody waits for a train that boards or has time left before it departs)
         let resting = c.at_station() || c.bus.as_ref().is_some_and(|b| b.rests());
-        let ask = st.front + st.speed * st.speed / (2.0 * st.decel.max(0.3)) + ASK_BEFORE;
+        let ask = ask_reach(st);
         let standing = st.speed < 0.5;
         let next = (!resting)
-            .then(|| self.signal_ahead(&self.train_way(st, ask + LOOK), st.front))
+            .then(|| self.signal_ahead(&self.signal_way(st, ask + LOOK), st.front))
             .flatten();
         let Some((r, at)) = next.filter(|n| n.1 <= ask) else {
             self.signal_routes.waiting.remove(&id);

@@ -26,7 +26,7 @@ fn track(radius: f64) -> Network {
     net
 }
 
-fn rail_vehicle(f: &Fixture) -> Arc<VehicleType> {
+pub(super) fn rail_vehicle(f: &Fixture) -> Arc<VehicleType> {
     let vars = "boogie_0_rot\nboogie_1_rot\nAxle_Steering_0_L\nboogie_0_invradius\n\
                 boogie_1_invradius\nwire\n";
     std::fs::write(f.dir.join("vars.txt"), vars).unwrap();
@@ -43,7 +43,13 @@ fn rail_vehicle(f: &Fixture) -> Arc<VehicleType> {
     Arc::new(VehicleType::load_ai(&f.dir, &path).unwrap())
 }
 
-fn put(t: &mut TrafficSim, ty: &Arc<VehicleType>, lane: usize, s: f32, speed: f32) -> usize {
+pub(super) fn put(
+    t: &mut TrafficSim,
+    ty: &Arc<VehicleType>,
+    lane: usize,
+    s: f32,
+    speed: f32,
+) -> usize {
     let vehicle = VehicleInstance::new(
         ty.clone(),
         crate::VehicleHost::new(crate::SimClock::default()),
@@ -411,8 +417,12 @@ fn a_train_put_out_on_a_route_has_its_track() {
     let f = Fixture::new();
     let ty = rail_vehicle(&f);
     let (mut t, _) = single_track(&f, &[1, 2, 3], &[3, 2]);
-    put_on(&mut t, &ty, EAST, 50.0);
+    let places = [(900, DVec3::new(3.0, 40.0, 0.0))];
+    t.signal_routes.set_places(1, places.into_iter());
     let west = put_on(&mut t, &ty, WEST, 50.0);
+    assert_eq!(stop_of(&mut t, west), None);
+    // (past its signal, on a piece that the other one, still before its own, does not ask for)
+    put_on(&mut t, &ty, EAST, 50.0);
     assert_eq!(stop_of(&mut t, west), Some(30.0));
 }
 

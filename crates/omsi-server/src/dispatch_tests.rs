@@ -562,6 +562,8 @@ fn a_train_that_gives_up_at_a_signal_goes_once_nobody_sees_it() {
     let data = town.world.snapshot();
     t.lan_eyes = vec![Viewer::lan_player(back, 0.0)];
     assert_eq!(crate::dispatch::clear_away(&mut t, &data), 0, "in view");
+    t.cars[0].gone = true;
+    assert_eq!(crate::dispatch::clear_away(&mut t, &data), 0, "in view");
     t.lan_eyes = vec![Viewer::lan_player(back, 180.0)];
     assert_eq!(crate::dispatch::clear_away(&mut t, &data), 1);
 }

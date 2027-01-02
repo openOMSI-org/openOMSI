@@ -319,17 +319,16 @@ pub fn clear_away(traffic: &mut TrafficSim, data: &WorldData) -> usize {
                 .chain(c.vehicle.trailers.iter().map(|t| t.position))
                 .all(|p| unseen(traffic, data, p, r))
         };
+        // (a train out of a ring of waiting trains stands there in plain view)
+        let at_signal = c.is_train() && c.light_at.is_some();
         let goes = if at_edge {
             (c.stopped > 8.0 && far > 180.0) || c.stopped > 150.0 || hidden()
         } else if jammed {
-            // (a train out of a ring of waiting trains stands at its signal, in plain view)
-            if c.is_train() && c.light_at.is_some() {
-                hidden()
-            } else {
-                far > 40.0
-            }
+            if at_signal { hidden() } else { far > 40.0 }
         } else {
-            (dead_end && c.stopped > 150.0) || (c.stopped > 240.0 && far > 40.0) || hidden()
+            (dead_end && c.stopped > 150.0)
+                || (c.stopped > 240.0 && far > 40.0 && !at_signal)
+                || hidden()
         };
         if goes {
             let cause = if at_edge {
