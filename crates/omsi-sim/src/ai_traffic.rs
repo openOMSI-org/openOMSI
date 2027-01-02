@@ -104,9 +104,9 @@ pub mod script_query;
 #[cfg(test)]
 pub(crate) mod service_tests;
 pub mod setup;
+pub mod signal_routes;
 #[cfg(test)]
 mod signal_tests;
-pub mod signal_routes;
 mod signals;
 pub mod speed_cameras;
 #[cfg(test)]
