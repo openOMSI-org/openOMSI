@@ -196,6 +196,23 @@ forbid omsi-launcher-model omsi-render
 forbid omsi-launcher-model omsi-ui
 forbid omsi-launcher-model omsi-input
 
+# The language models know nothing of the game, and the simulation nothing of them: the director
+# stands between the two and draws nothing.
+forbid omsi-sim omsi-ai*
+forbid omsi-ai omsi-sim
+forbid omsi-ai omsi-render
+forbid omsi-ai omsi-ui
+forbid omsi-ai omsi-audio
+forbid omsi-ai omsi-net
+forbid omsi-ai omsi-scene
+forbid omsi-ai omsi-launcher-*
+forbid omsi-ai-director omsi-render
+forbid omsi-ai-director omsi-ui
+forbid omsi-ai-director omsi-audio
+forbid omsi-ai-director omsi-net
+forbid omsi-ai-director omsi-scene
+forbid omsi-ai-director omsi-launcher-*
+
 # The start guard runs before anything that could break: no graphics, window, game state in it.
 forbid omsi-guard omsi-render
 forbid omsi-guard omsi-ui

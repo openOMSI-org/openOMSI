@@ -71,6 +71,7 @@ impl PeopleSim {
         self.missed_stop_complaints(player, near);
         self.lost_property_frame(player, near);
         self.loud_tick(dt, buses, bus_ix, world);
+        self.talk_tick(player);
         self.check_ticket_inspection(buses, bus_ix, world, remove);
         self.make_aisle_room(dt, buses, bus_ix);
         // (`remove` as a mask, brought up to date with what was added to it before each

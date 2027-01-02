@@ -1,0 +1,16 @@
+[package]
+name = "omsi-ai-director"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Puts language model decisions into the simulation: what cars and passengers see, what they are asked, and what becomes of the answers"
+
+[dependencies]
+omsi-ai = { path = "../omsi-ai" }
+omsi-sim = { path = "../omsi-sim" }
+glam.workspace = true
+log.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+omsi-vehicle = { path = "../omsi-vehicle" }

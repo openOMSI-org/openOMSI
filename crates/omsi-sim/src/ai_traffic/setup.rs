@@ -143,6 +143,7 @@ impl TrafficSim {
             drive_through_parked: false,
             yield_out_lane_change: omsi_cfg::flags::OMSI_AI_YIELD_OUT_CHANGE.is_set(),
             laws: Default::default(),
+            advice: Default::default(),
             lane_tiles: lane_tiles.into_iter().collect(),
             lanes_generation: 0,
             types,

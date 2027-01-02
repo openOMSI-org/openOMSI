@@ -34,6 +34,7 @@ pub(crate) mod remote_panel;
 pub(crate) mod remove_car;
 mod replay_panel;
 pub(crate) mod setvar_editor;
+mod speak;
 pub(crate) mod trip_summary;
 pub(crate) mod view_editor;
 
@@ -87,6 +88,8 @@ pub(crate) struct GamePanels {
     pub(crate) barriers: crate::app_impl::road_closures::Barriers,
     /// What to do about a loud passenger is asked.
     pub(crate) loud: bool,
+    /// What the driver is about to say to the passengers.
+    pub(crate) speak: Option<String>,
     /// A loud passenger waits for the card to open once the bus stands.
     pub(crate) loud_pending: bool,
     /// A passenger's question is on the screen.
@@ -116,6 +119,7 @@ impl GamePanels {
             || self.take.is_some()
             || self.give.is_some()
             || self.loud
+            || self.speak.is_some()
             || self.question
             || self.remove.is_some()
             || self.replay.is_some()
@@ -318,8 +322,12 @@ impl crate::App {
     pub(crate) fn frame_game_panels(&mut self, dt: f32, hud: [f32; 4]) {
         let changes = self.menus.game_panels.ui.take_changes(GAME);
         // Enter commits a field and clicks it in the same frame: use the new code first.
-        for c in changes.iter().filter(|c| c.panel == "multiplayer") {
-            multiplayer::change(self, &c.element, &c.value);
+        for c in &changes {
+            match c.panel.as_str() {
+                "multiplayer" => multiplayer::change(self, &c.element, &c.value),
+                "speak" => speak::change(self, &c.element, &c.value),
+                _ => {}
+            }
         }
         let clicks = self.menus.game_panels.ui.take_clicks(GAME);
         for c in clicks {
@@ -333,6 +341,7 @@ impl crate::App {
                 "take" => take_control::click(self, el),
                 "give" => hand_over::click(self, el),
                 "loud" => loud::click(self, el),
+                "speak" => speak::click(self, el),
                 "question" => question::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "replay" => replay_panel::click(self, el),
@@ -352,7 +361,7 @@ impl crate::App {
                 "setvars" => setvar_editor::change(self, &c.element, &c.value),
                 "device" => device_editor::change(self, &c.element, &c.value),
                 "dest" => dest_form::change(self, &c.element, &c.value),
-                "multiplayer" => {}
+                "multiplayer" | "speak" => {}
                 _ => {}
             }
         }
@@ -392,6 +401,10 @@ impl crate::App {
             (
                 "loud",
                 self.menus.game_panels.loud.then(|| loud::panel(pal)),
+            ),
+            (
+                "speak",
+                (self.menus.game_panels.speak.as_ref()).map(|t| speak::panel(t, pal)),
             ),
             (
                 "view",
@@ -722,6 +735,7 @@ impl crate::App {
             || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
             || std::mem::take(&mut gp.loud)
+            || gp.speak.take().is_some()
         {
             return true;
         }

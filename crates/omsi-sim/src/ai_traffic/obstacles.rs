@@ -1220,7 +1220,8 @@ impl TrafficSim {
     /// `lead` with the bus put in, if nearer.
     pub(super) fn let_ai_bus_out(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
         let mut kept = None;
-        let best = if self.laws.let_bus_out {
+        let told = self.advice.gives_way(self.cars[i].id, self.time);
+        let best = if self.laws.let_bus_out || told {
             self.buses_let_out(i, lead, by_lane, &mut kept)
         } else {
             lead
