@@ -86,6 +86,17 @@ pub(in crate::mods) enum Rejected {
 const MAX_OFFER: u64 = 256 << 20;
 
 impl Request {
+    /// The bytes that follow the request's line.
+    pub(in crate::mods) fn body(&self) -> u64 {
+        match self {
+            Request::Offer { len } | Request::OfferPieces { len } | Request::Put { len, .. } => {
+                *len
+            }
+            Request::PutPiece(p) => p.wire,
+            _ => 0,
+        }
+    }
+
     /// The request these words make, if they are one of the players' buses (None: the host's
     /// own, or a word it does not know).
     pub(in crate::mods) fn parse(words: &[&str]) -> Option<Result<Request, Rejected>> {
@@ -138,13 +149,20 @@ impl Request {
 
 /// The players' buses on one mods connection: the bus offered on it, and whether its pieces
 /// may go packed with zstd.
-#[derive(Default)]
 pub(in crate::mods) struct BusRequests {
     incoming: Incoming,
     zstd: bool,
 }
 
 impl BusRequests {
+    /// The requests of a connection from `from`.
+    pub(in crate::mods) fn of(from: Option<std::net::IpAddr>) -> BusRequests {
+        BusRequests {
+            incoming: Incoming::of(from),
+            zstd: false,
+        }
+    }
+
     /// Answer one request (its body, when it has one, read from `input`).
     pub(in crate::mods) fn serve(
         &mut self,

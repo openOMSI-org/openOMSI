@@ -20,7 +20,7 @@ impl ClimateStats {
             const CLIMATE_CFG: &'static str = "openomsi_climate.cfg";
             omsi_cfg::find_in_roots(&rel.join(CLIMATE_CFG).to_string_lossy())
                 .map(|x| x.1)
-                .unwrap_or_else(|| dir.join(CLIMATE_CFG))
+                .unwrap_or_else(|| omsi_cfg::resolve_path(root, map).with_file_name(CLIMATE_CFG))
         })
     }
 
@@ -34,7 +34,9 @@ impl ClimateStats {
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
             omsi_cfg::find_in_roots(&rel.join(CLIMATE_CFG).to_string_lossy())
                 .map(|x| x.1.parent().unwrap().join(CLIMATE_CACHE_CFG))
-                .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG))
+                .unwrap_or_else(|| {
+                    omsi_cfg::resolve_path(root, map).with_file_name(CLIMATE_CACHE_CFG)
+                })
         })
     }
 
@@ -218,6 +220,26 @@ impl ClimateStats {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_climate_is_looked_for_beside_the_map_the_game_opens() {
+        use super::ClimateStats;
+        let root = std::env::temp_dir().join(format!("omsi-climate-{}", std::process::id()));
+        let map = root.join("maps/Hill Town");
+        std::fs::create_dir_all(&map).unwrap();
+        std::fs::write(map.join("global.cfg"), "").unwrap();
+        for name in [
+            "maps/Hill Town/global.cfg",
+            "//host/share/../../maps/Hill Town/global.cfg",
+        ] {
+            for found in [
+                ClimateStats::climate_file_path(name, &root),
+                ClimateStats::cache_file_path(name, &root),
+            ] {
+                assert!(found.as_ref().unwrap().starts_with(&map), "{found:?}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn custom_climate_is_read_properly() {

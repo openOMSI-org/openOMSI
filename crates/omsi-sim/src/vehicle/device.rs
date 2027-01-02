@@ -306,13 +306,14 @@ impl VehicleInstance {
             .position(|m| ty.model.meshes[m.def_index].mesh_ident.as_ref() == Some(&ident))
     }
 
-    /// Where the model of fitted device `number` stands in the world.
-    pub fn device_transform(&self, number: usize) -> Mat4 {
+    /// Where the model of fitted device `number` stands, told from `origin`.
+    pub fn device_transform(&self, number: usize, origin: DVec3) -> Mat4 {
         match self.device_mount(number) {
             Some(i) => {
-                Mat4::from_translation(self.position.as_vec3()) * self.mesh_local_transform(i)
+                let at = (self.position - origin).as_vec3();
+                Mat4::from_translation(at) * self.mesh_local_transform(i)
             }
-            None => self.world_transform(),
+            None => self.transform_from(origin),
         }
     }
 

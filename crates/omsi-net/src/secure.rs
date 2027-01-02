@@ -45,6 +45,10 @@ const AGREEMENTS_PER_SOURCE: u32 = 20;
 /// Games of another version told so a second: the answer is longer than what asks for it.
 const REFUSALS: u32 = 20;
 const REFUSALS_PER_SOURCE: u32 = 4;
+/// Searches on the local network answered a second: a game asks five times a second on each
+/// of its networks, until the first answer.
+const SEARCHES: u32 = 200;
+const SEARCHES_PER_SOURCE: u32 = 20;
 
 struct KeyPair {
     private: EphemeralPrivateKey,
@@ -212,6 +216,9 @@ pub(crate) struct Secure {
     met: Option<Vec<u8>>,
     second: Second,
     refused: Second,
+    found: Second,
+    /// The datagram just opened was the first with new keys.
+    pub renewed: bool,
 }
 
 /// What was done in this second, all together and for each address.
@@ -252,6 +259,8 @@ impl Secure {
             met: None,
             second: Second::new(),
             refused: Second::new(),
+            found: Second::new(),
+            renewed: false,
         }
     }
 
@@ -279,6 +288,7 @@ impl Secure {
                     .find_map(|(i, o)| Some((i, o.link.open(d)?)))?;
                 e.link = Some(e.offers.swap_remove(i).link);
                 e.offers.clear();
+                self.renewed = true;
                 p
             }
         };
@@ -408,6 +418,11 @@ impl Secure {
     /// Host: whether one more game of another version is answered in this second.
     pub fn may_refuse(&mut self, from: SocketAddr) -> bool {
         self.refused.allows(from, REFUSALS, REFUSALS_PER_SOURCE)
+    }
+
+    /// Host: whether one more search on the local network is answered in this second.
+    pub fn may_be_found(&mut self, from: SocketAddr) -> bool {
+        self.found.allows(from, SEARCHES, SEARCHES_PER_SOURCE)
     }
 
     fn may_agree(&mut self, from: SocketAddr) -> bool {

@@ -701,8 +701,11 @@ impl Tunnel {
                 let mut said: Option<TunnelFault> = None;
                 for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                     if let Some(found) = trycloudflare_url(&line) {
-                        log::info!("tunnel: cloudflared was given {found}");
-                        *u.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
+                        let mut url = u.lock().unwrap_or_else(|e| e.into_inner());
+                        if named.is_none() && url.is_none() {
+                            log::info!("tunnel: cloudflared was given {found}");
+                            *url = Some(found);
+                        }
                     } else if line.contains("Registered tunnel connection") {
                         if let Some(n) = named.as_ref().filter(|_| !c.load(Ordering::Relaxed)) {
                             // (a new name takes some 4 s to appear, and a resolver asked before
@@ -832,14 +835,9 @@ pub(crate) fn same_session(ours: &crate::ws::ServerInfo, seen: &crate::ws::Serve
 /// Ask `url`'s `/status` from outside (through Cloudflare, as a joining game would) and
 /// whether it is this session's (`ours`, the gateway's own status).
 pub fn check(url: &str, ours: &crate::ws::ServerInfo) -> Result<(), ProbeError> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout(timing::PROBE_TIMEOUT)
-        .user_agent("openOMSI")
-        .build();
+    let agent = crate::ws::ask::agent(timing::PROBE_TIMEOUT);
     let body = match agent.get(&format!("{url}/status")).call() {
-        Ok(r) => r
-            .into_string()
-            .map_err(|e| ProbeError::Network(e.kind().to_string()))?,
+        Ok(r) => crate::ws::ask::text(r).map_err(|e| ProbeError::Network(e.kind().to_string()))?,
         Err(ureq::Error::Status(code, _)) => return Err(ProbeError::Http(code)),
         Err(ureq::Error::Transport(t)) => {
             return Err(match t.kind() {
@@ -855,7 +853,8 @@ pub fn check(url: &str, ours: &crate::ws::ServerInfo) -> Result<(), ProbeError> 
         .ok_or(ProbeError::NotThisSession)
 }
 
-/// The `https://….trycloudflare.com` address in a line of cloudflared's log.
+/// The `https://….trycloudflare.com` address in a line of cloudflared's log: the name alone,
+/// not the address of a page there.
 fn trycloudflare_url(line: &str) -> Option<String> {
     let start = line.find("https://")?;
     let rest = &line[start..];
@@ -863,8 +862,9 @@ fn trycloudflare_url(line: &str) -> Option<String> {
         .find(|c: char| c.is_whitespace() || c == '|' || c == '"')
         .unwrap_or(rest.len());
     let u = &rest[..end];
-    (u.ends_with(".trycloudflare.com") && !u.contains("api.trycloudflare.com"))
-        .then(|| u.to_string())
+    let name = u["https://".len()..].strip_suffix(".trycloudflare.com")?;
+    let plain = name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    (plain && !name.is_empty() && name != "api").then(|| u.to_string())
 }
 
 #[cfg(test)]
@@ -880,6 +880,13 @@ mod tests {
             super::trycloudflare_url("https://api.trycloudflare.com/tunnel"),
             None
         );
+        for page in [
+            "ERR Request failed dest=https://a-b.trycloudflare.com/x.trycloudflare.com type=http",
+            "ERR Request failed dest=https://a-b.trycloudflare.com/status?x=.trycloudflare.com",
+            "ERR Request failed dest=https://a-b.trycloudflare.com/status",
+        ] {
+            assert_eq!(super::trycloudflare_url(page), None, "{page}");
+        }
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! A room owns its listener and every accepted file connection.
 
 use super::*;
+use std::cell::Cell;
 use std::net::Shutdown;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How long one write may wait for a player who stopped reading (a crashed or frozen game
@@ -9,6 +11,76 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// pieces are small, so a minute without progress is a dead peer, not a slow one. The
 /// handler's reading half is a clone of the same socket, so it shares this timeout.
 pub(super) const WRITE_STALL: Duration = Duration::from_secs(60);
+
+/// How long a connection may send nothing at all.
+const IDLE: Duration = Duration::from_secs(120);
+const GREETING: Duration = Duration::from_secs(60);
+/// A body has this long, and a second more for each `BODY_PER_SECOND` bytes of it (a quarter of
+/// a 0.5 Mbit/s line: a bus comes over four connections at once).
+const BODY: Duration = Duration::from_secs(600);
+const BODY_PER_SECOND: u64 = 16 << 10;
+
+/// When what is read now has to be here whole.
+pub(super) struct Deadline(Rc<Cell<Instant>>);
+
+impl Deadline {
+    fn within(&self, time: Duration) {
+        self.0.set(Instant::now() + time);
+    }
+
+    pub(super) fn line(&self) {
+        self.within(IDLE);
+    }
+
+    pub(super) fn body(&self, len: u64) {
+        self.within(BODY + Duration::from_secs(len / BODY_PER_SECOND));
+    }
+}
+
+/// The reading half of a connection, which ends at its `Deadline`.
+pub(super) struct Timed {
+    stream: TcpStream,
+    until: Rc<Cell<Instant>>,
+}
+
+impl Timed {
+    pub(super) fn greeting(stream: TcpStream) -> (Timed, Deadline) {
+        let until = Rc::new(Cell::new(Instant::now() + GREETING));
+        let deadline = Deadline(until.clone());
+        (Timed { stream, until }, deadline)
+    }
+}
+
+impl Read for Timed {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.until.get().saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.stream.set_read_timeout(Some(left.min(IDLE)))?;
+        self.stream.read(buf)
+    }
+}
+
+/// The last places are kept for addresses that hold few: a player has about 20 connections at
+/// most, and a school or a family behind one address still gets 128.
+const LAST_PLACES: usize = 32;
+const FEW: usize = 40;
+
+/// Is there a place for one more connection, `from` this address? (Streams of the relay do not
+/// say whose they are and count for nobody.)
+fn has_place<'a>(open: impl ExactSizeIterator<Item = &'a SocketAddr>, from: SocketAddr) -> bool {
+    let free = MAX_CONNECTIONS.saturating_sub(open.len());
+    if free == 0 || free > LAST_PLACES {
+        return free > 0;
+    }
+    let Some(source) = omsi_net::source_ip(from) else {
+        return true;
+    };
+    open.filter(|a| omsi_net::source_ip(**a) == Some(source))
+        .count()
+        < FEW
+}
 
 #[derive(Default)]
 struct State {
@@ -132,9 +204,10 @@ fn serve_with_accept(
                         .connections
                         .lock()
                         .unwrap_or_else(|e| e.into_inner());
-                    if connections.len() >= MAX_CONNECTIONS {
+                    if !has_place(connections.keys(), peer) {
                         log::info!(
-                            "LAN mods: {MAX_CONNECTIONS} connections open already; try again later"
+                            "LAN mods: {} connections open already; try again later",
+                            connections.len()
                         );
                         let mut stream = stream;
                         stream

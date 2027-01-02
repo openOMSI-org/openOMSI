@@ -59,6 +59,18 @@ pub struct Mapping {
     url: String,
     service: String,
     port: u16,
+    /// The device that answered is this machine's default gateway.
+    gateway: bool,
+}
+
+impl Shared {
+    /// The address the router forwards. Where the system does not tell which device the router
+    /// is, only if the internet sees us at it too.
+    fn reachable(&self) -> Option<SocketAddr> {
+        let sure = self.mapping.as_ref().is_some_and(|m| m.gateway);
+        self.forwarded
+            .filter(|f| sure || self.public.is_some_and(|p| p.ip() == f.ip()))
+    }
 }
 
 pub struct Bridge {
@@ -275,7 +287,7 @@ impl Bridge {
 
     pub fn public(&self) -> Option<SocketAddr> {
         let sh = self.shared.lock().unwrap_or_else(|e| e.into_inner());
-        sh.forwarded.or(sh.public)
+        sh.reachable().or(sh.public)
     }
 
     /// Client: the host's addresses the relay has told so far.
@@ -382,7 +394,7 @@ fn relay_loop(
         }
         let (public, forwarded) = {
             let s = sh.lock().unwrap_or_else(|e| e.into_inner());
-            (s.public, s.forwarded)
+            (s.public, s.reachable())
         };
         let mut addrs: Vec<SocketAddr> = forwarded.into_iter().chain(public).collect();
         addrs.extend(local.iter().copied());
@@ -772,6 +784,7 @@ fn upnp_forward(port: u16) -> Option<(SocketAddr, Mapping)> {
         url: url.clone(),
         service: service.clone(),
         port,
+        gateway: gateway.is_some(),
     };
     let ext = soap("GetExternalIPAddress", "")?;
     let a = ext.find("<NewExternalIPAddress>")? + "<NewExternalIPAddress>".len();
@@ -855,7 +868,7 @@ fn http_host(url: &str) -> Option<Ipv4Addr> {
     router_ip(ip).then_some(ip)
 }
 
-fn public_ipv4(ip: Ipv4Addr) -> bool {
+pub(crate) fn public_ipv4(ip: Ipv4Addr) -> bool {
     let [a, b, _, _] = ip.octets();
     !(ip.is_private()
         || ip.is_loopback()
@@ -975,6 +988,29 @@ mod tests {
         ] {
             assert!(!public_ipv4(bad.parse().unwrap()), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_router_that_is_not_known_as_such_forwards_our_own_address_only() {
+        let at = |a: &str| Some(a.parse::<SocketAddr>().unwrap());
+        let mut s = Shared {
+            forwarded: at("81.2.3.4:27015"),
+            mapping: Some(Mapping {
+                url: String::new(),
+                service: String::new(),
+                port: 27015,
+                gateway: false,
+            }),
+            ..Default::default()
+        };
+        assert_eq!(s.reachable(), None);
+        s.public = at("81.9.9.9:40000");
+        assert_eq!(s.reachable(), None);
+        s.public = at("81.2.3.4:40000");
+        assert_eq!(s.reachable(), at("81.2.3.4:27015"));
+        s.public = None;
+        s.mapping.as_mut().unwrap().gateway = true;
+        assert_eq!(s.reachable(), at("81.2.3.4:27015"));
     }
 
     #[test]

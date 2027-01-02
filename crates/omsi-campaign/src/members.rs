@@ -633,14 +633,14 @@ impl Shared {
             bail!("You are a member of this company already");
         }
         let name = person_name(name)?;
+        let invited = !invitation.is_empty() && invitation == self.invitation;
+        if !invited && !self.open {
+            bail!("This company takes nobody without an invitation");
+        }
         let alike = looks(&name);
         let mut others = self.members.iter().chain(&self.waiting);
         if others.any(|m| m.id != by && looks(&m.name) == alike) {
             bail!("Somebody here already has this name or one that looks like it");
-        }
-        let invited = !invitation.is_empty() && invitation == self.invitation;
-        if !invited && !self.open {
-            bail!("This company takes nobody without an invitation");
         }
         let m = Member {
             id: by.into(),
@@ -932,6 +932,21 @@ mod tests {
         };
         assert!(send(&mut s, "bob", "2", invited).is_err());
         assert_eq!(s.waiting.len(), 1);
+    }
+
+    #[test]
+    fn a_closed_company_says_nothing_of_its_members_names() {
+        let mut s = company();
+        let mut answer = |name: &str, invitation: &str| {
+            let act = Act::Join {
+                name: name.into(),
+                invitation: invitation.into(),
+            };
+            send(&mut s, "bob", name, act).unwrap_err().to_string()
+        };
+        let free = answer("Bill", "");
+        assert_eq!(answer("Ann", ""), free);
+        assert_ne!(answer("Ann", "come-and-drive"), free);
     }
 
     #[test]

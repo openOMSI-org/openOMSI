@@ -540,7 +540,7 @@ fn play_voices(
                 clip,
                 omsi_audio::mixer::VoiceParams {
                     gain,
-                    position: Some(line.position.as_vec3()),
+                    position: Some(omsi_audio::place::near(line.position)),
                     range: 3.0,
                     ..Default::default()
                 }
@@ -784,7 +784,7 @@ fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::Audio
     for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
         let params = omsi_audio::VoiceParams {
             gain,
-            position: Some(at.as_vec3()),
+            position: Some(omsi_audio::place::near(at)),
             range: 3.0,
             ..Default::default()
         };
@@ -815,7 +815,7 @@ fn play_scrape(cx: &mut LightsCx) {
         gain: cx.common.settings.vol_own_bus * (0.4 + 0.6 * fast),
         pitch: 0.85 + 0.3 * fast,
         looping: true,
-        position: Some(at.as_vec3()),
+        position: Some(omsi_audio::place::near(at)),
         ..Default::default()
     }
     .in_the_cab(cx.view.cam.in_cab);
@@ -839,7 +839,7 @@ fn play_glass(cx: &mut LightsCx) {
         let hard = (energy / 150_000.0).min(1.0);
         let params = omsi_audio::VoiceParams {
             gain: cx.common.settings.vol_own_bus * (0.6 + 0.4 * hard),
-            position: Some(at.as_vec3()),
+            position: Some(omsi_audio::place::near(at)),
             ..Default::default()
         };
         a.play(clip, params.in_the_cab(cx.view.cam.in_cab));
@@ -857,7 +857,7 @@ fn play_cries(
     playing.retain(|(voice, speaker)| {
         let who = humans.people.iter().find(|x| x.id == *speaker);
         if let (Some((params, _)), Some(x)) = (a.voice_state(*voice), who) {
-            let position = Some((x.position + DVec3::Z * 1.4).as_vec3());
+            let position = Some(omsi_audio::place::near(x.position + DVec3::Z * 1.4));
             a.set_params(*voice, omsi_audio::VoiceParams { position, ..params });
         }
         a.is_playing(*voice)
@@ -870,7 +870,7 @@ fn play_cries(
             gain: 0.45 * volume,
             // (no two people sound alike)
             pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
-            position: Some(cry.position.as_vec3()),
+            position: Some(omsi_audio::place::near(cry.position)),
             range: 3.0,
             ..Default::default()
         };

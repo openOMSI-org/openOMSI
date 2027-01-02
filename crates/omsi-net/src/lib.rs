@@ -94,7 +94,7 @@ mod admission;
 pub use admission::BanMark;
 pub use admission::source_ip;
 mod paths;
-pub use paths::{human_path, vehicle_path};
+pub use paths::{human_path, object_path, vehicle_path};
 mod hardware_id;
 mod join_target;
 pub use hardware_id::*;
@@ -1282,6 +1282,7 @@ pub struct Peer {
     voice: Bucket,
     tacks: Bucket,
     messages: Bucket,
+    hellos: Bucket,
     chat: Bucket,
     sound_acks: Bucket,
     string_acks: Bucket,
@@ -1301,7 +1302,12 @@ pub struct Peer {
     /// hello of the same connection cannot change it).
     hwid: Option<String>,
     home: Option<SocketAddr>,
+    /// The player's own address as of their last hello (`source_ip`; host side): the gateway
+    /// forgets it with the connection.
+    source: Option<std::net::IpAddr>,
     settled: bool,
+    /// Its address has new keys and no hello yet (`on_new_keys`).
+    unproven: Option<Instant>,
     /// The latest states as they came (arrival, state), oldest first: the game draws the
     /// player's bus between two of them (`Pose::sent_ms`), not only the newest.
     pub history: std::collections::VecDeque<(Instant, Pose)>,
@@ -1338,6 +1344,7 @@ impl Peer {
             voice: Bucket::new(VOICE_RATE.1),
             tacks: Bucket::new(traffic_net::TACK_RATE.1),
             messages: Bucket::new(MESSAGE_RATE.1),
+            hellos: Bucket::new(MESSAGE_RATE.1),
             chat: Bucket::new(CHAT_RATE.1),
             sound_acks: Bucket::new(SOUND_ACK_RATE.1),
             string_acks: Bucket::new(STRING_ACK_RATE.1),
@@ -1350,7 +1357,9 @@ impl Peer {
             held: HashMap::new(),
             hwid: None,
             home: addr,
+            source: addr.and_then(source_ip),
             settled: false,
+            unproven: None,
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
             bundles: false,
@@ -1409,7 +1418,8 @@ pub struct LanSession {
     rebind: admission::Rebind,
     rebind_secret: Option<[u8; 16]>,
     retired_secrets: Vec<[u8; 16]>,
-    retired_nonces: std::collections::HashSet<u64>,
+    /// The latest few only (`RETIRED_NONCES`).
+    retired_nonces: std::collections::VecDeque<u64>,
     answer: Option<u64>,
     pub my_id: u32,
     pub my_name: String,
@@ -1429,6 +1439,8 @@ pub struct LanSession {
     /// FIFO admission for joiners beyond the eight parallel loading slots.
     /// Each candidate must keep retrying HELLO or the reservation expires.
     waiting_joins: std::collections::VecDeque<(SocketAddr, Instant)>,
+    /// The players each address brought in this minute (`may_join`), and since when.
+    joins: (Instant, HashMap<SocketAddr, u32>),
     next_id: u32,
     send_acc: f32,
     hello_acc: f32,
@@ -1501,13 +1513,13 @@ pub struct LanSession {
     animation_sender: vars::AnimationSender,
     schema_sender: vars::VarSender,
     schema_receiver: vars::VarReceiver,
-    schemas_in: Vec<vars::VarsIn>,
-    vars_in: Vec<vars::VarsIn>,
+    schemas_in: vars::VarQueue,
+    vars_in: vars::VarQueue,
     var_receiver: vars::VarReceiver,
     /// The coupled cars' own variables (`vars::CAR_VARS_MAGIC`), ours out and theirs in.
     car_sender: vars::VarSender,
     car_receiver: vars::VarReceiver,
-    cars_in: Vec<vars::VarsIn>,
+    cars_in: vars::VarQueue,
     ai_context_in: Vec<Vec<u8>>,
     script_textures: scripttex::Sync,
     freetex_packets: Vec<Vec<u8>>,
@@ -1643,6 +1655,7 @@ impl LanSession {
             peers: HashMap::new(),
             max_peers: MAX_PEERS,
             waiting_joins: std::collections::VecDeque::new(),
+            joins: (now, HashMap::new()),
             next_id: 2,
             send_acc: 0.0,
             hello_acc: 1.0,
@@ -1689,7 +1702,7 @@ impl LanSession {
             animation_sender: vars::AnimationSender::default(),
             schema_sender: vars::VarSender::default(),
             schema_receiver: vars::VarReceiver::default(),
-            schemas_in: Vec::new(),
+            schemas_in: vars::VarQueue::default(),
             script_textures: scripttex::Sync::default(),
             freetex_packets: Vec::new(),
             sounds: sounds::Sync::default(),
@@ -1698,11 +1711,11 @@ impl LanSession {
             voice_listeners: Default::default(),
             voice_in: Vec::new(),
             own_place: None,
-            vars_in: Vec::new(),
+            vars_in: vars::VarQueue::default(),
             var_receiver: vars::VarReceiver::default(),
             car_sender: vars::VarSender::default(),
             car_receiver: vars::VarReceiver::default(),
-            cars_in: Vec::new(),
+            cars_in: vars::VarQueue::default(),
             ai_context_in: Vec::new(),
             descs: Vec::new(),
             wants: Vec::new(),
@@ -2135,7 +2148,9 @@ impl LanSession {
         let Some(p) = self.peers.remove(&id) else {
             return;
         };
-        self.machine_sent_away(p.hwid.as_deref(), p.addr);
+        self.forget_variables(id);
+        let at = p.source.map(|ip| SocketAddr::new(ip, 0)).or(p.addr);
+        self.machine_sent_away(p.hwid.as_deref(), at);
         let reason = clean_text(reason, 200);
         if let Some(a) = p.addr {
             self.send(format!("KICK|{reason}").as_bytes(), a);
@@ -2143,7 +2158,7 @@ impl LanSession {
         if ban {
             self.banned.push(admission::Ban {
                 nonce: p.nonce,
-                ip: p.addr.and_then(admission::source_ip),
+                ip: at.and_then(source_ip),
                 why: reason.clone(),
                 mark: None,
             });
@@ -2646,13 +2661,7 @@ impl LanSession {
                 p.drop_counts[10],
                 p.drop_counts[11]
             );
-            gone.push(id);
-            self.gone_lately
-                .push((p.nonce, p.pose.name.clone(), id, now));
-            if self.role == Role::Host {
-                self.broadcast(format!("BYE|{id}").as_bytes(), None);
-                self.notice(format!("{} lost the connection", p.label()), None);
-            }
+            self.lost(id, p, &mut gone);
         }
         if self.role == Role::Client
             && self.connected
@@ -2885,11 +2894,14 @@ impl LanSession {
     fn opened(&mut self, n: usize, from: SocketAddr) -> Option<Vec<u8>> {
         let d = &self.buf[..n];
         if secure::Secure::is_sealed(d) {
-            return self
-                .secure
-                .get_mut()
+            let secure = self.secure.get_mut();
+            let plain = secure
                 .open(d, from)
                 .filter(|p| !p.is_empty() && p.len() <= MAX_DATAGRAM);
+            if std::mem::take(&mut secure.renewed) {
+                self.on_new_keys(from);
+            }
+            return plain;
         }
         if n == 0 || n > MAX_DATAGRAM {
             return None;
@@ -2948,10 +2960,18 @@ impl LanSession {
         rate: (f32, f32),
         traffic: PeerTraffic,
     ) -> Option<&mut Peer> {
-        let peer = self.peers.get_mut(&id)?;
+        let peer = self.peers.get(&id)?;
         if peer.addr != Some(from) {
             return None;
         }
+        if let Some(asked) = peer.unproven {
+            // (the answer or the question may have been lost on the way)
+            if asked.elapsed() >= Duration::from_secs(1) {
+                self.ask_for_hello(id, from);
+            }
+            return None;
+        }
+        let peer = self.peers.get_mut(&id)?;
         let ok = match traffic {
             PeerTraffic::State => peer.states.take(rate),
             PeerTraffic::Variables => peer.variables.take(rate),
@@ -3065,6 +3085,9 @@ impl LanSession {
                 }
             };
             let mut info = info;
+            if id != 1 {
+                info.name = admission::player_name(&info.name);
+            }
             // a player keeps the name it joined with unless it sends one
             if info.name.is_empty() {
                 info.name = peer.pose.name.clone();
@@ -3165,7 +3188,7 @@ impl LanSession {
             && !self
                 .peers
                 .get(&id)
-                .map(|p| p.addr == Some(from))
+                .map(|p| p.addr == Some(from) && p.unproven.is_none())
                 .unwrap_or(false)
         {
             return;
@@ -3178,6 +3201,7 @@ impl LanSession {
             self.var_receiver.retain_peers(&keep);
             self.schema_receiver.retain_peers(&keep);
             self.car_receiver.retain_peers(&keep);
+            self.forget_variables(id);
             gone.push(id);
             self.gone_lately
                 .push((p.nonce, p.pose.name.clone(), id, Instant::now()));
@@ -3199,7 +3223,7 @@ impl LanSession {
 
     fn on_hello(&mut self, parts: &[&str], from: SocketAddr) {
         let proto = field(parts, 1).parse::<u32>().unwrap_or(1);
-        let name = match clean_text(field(parts, 3), MAX_NAME) {
+        let name = match admission::player_name(&clean_text(field(parts, 3), MAX_NAME)) {
             n if n.is_empty() => "Driver".to_string(),
             n => n,
         };
@@ -3242,6 +3266,12 @@ impl LanSession {
         let (id, here) = match self.peers.iter().find(|(_, p)| same(p)) {
             Some((id, _)) => {
                 let id = *id;
+                if let Some(p) = self.peers.get_mut(&id)
+                    && p.addr == Some(from)
+                    && !p.hellos.take(MESSAGE_RATE)
+                {
+                    return;
+                }
                 let by_secret = match (nonce, self.peers.get(&id)) {
                     (Some(n), Some(p)) => {
                         self.rebind
@@ -3342,6 +3372,10 @@ impl LanSession {
                 return;
             }
             None => {
+                if !self.may_join(from) {
+                    self.send(format!("WAIT|{PROTOCOL}|2").as_bytes(), from);
+                    return;
+                }
                 // back after a lost connection (or a restart of the game): the number it had
                 self.gone_lately
                     .retain(|g| g.3.elapsed() < Duration::from_secs(300));
@@ -3416,8 +3450,12 @@ impl LanSession {
             }
         };
         if self.peers.get(&id).is_some_and(|p| p.nonce != nonce) {
+            if !self.may_join(from) {
+                return;
+            }
             if let Some(old) = self.peers.get(&id).and_then(|p| p.nonce) {
-                self.retired_nonces.insert(old);
+                self.retired_nonces.truncate(join_queue::RETIRED_NONCES - 1);
+                self.retired_nonces.push_front(old);
             }
             self.reset_peer_sync(id);
             self.relay(format!("BYE|{id}").as_bytes(), id, |_, _| true);
@@ -3428,6 +3466,8 @@ impl LanSession {
         }
         if let Some(p) = self.peers.get_mut(&id) {
             p.last_seen = Instant::now();
+            p.source = source_ip(from).or(p.source);
+            p.unproven = None;
             // (pinned by the first hello: a later one of the connection cannot swap it for
             // another machine's identifier)
             if p.hwid.is_none() {
@@ -3483,9 +3523,9 @@ impl LanSession {
             if self.rebind_secret.is_some_and(|old| old != secret) {
                 self.retired_secrets.push(self.rebind_secret.unwrap());
                 self.peers.clear();
-                self.vars_in.clear();
-                self.schemas_in.clear();
-                self.cars_in.clear();
+                self.vars_in.take();
+                self.schemas_in.take();
+                self.cars_in.take();
                 self.sounds = sounds::Sync::default();
                 self.var_receiver = vars::VarReceiver::default();
                 self.schema_receiver = vars::VarReceiver::default();
