@@ -206,7 +206,8 @@ pub struct LanWorld {
     views: HashMap<u32, View>,
     /// Host: the AI cars' trips as last laid out (`context::Trips`, #4019).
     trips: context::Trips,
-    mirror: Mirror,
+    // (boxed: an `App` is built by value, near the 2 MB stack of a debug thread)
+    mirror: Box<Mirror>,
     ups: HashMap<u32, Upstream>,
     up_view: UpView,
     /// Host: reusable buffers for world interest and relayed riders.
