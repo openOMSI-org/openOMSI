@@ -1180,10 +1180,10 @@ ahead), and may move it at any time:
 
 | Variable | What the script writes |
 | --- | --- |
-| `BSM_Sensor<n>_X1`, `BSM_Sensor<n>_Y1` | where the sensor sits |
+| `BSM_Sensor<n>_X1`, `BSM_Sensor<n>_Y1` | where the sensor sits, at most 30 m from the origin of its section, or it is off |
 | `BSM_Sensor<n>_X2`, `BSM_Sensor<n>_Y2` | where its strip ends, at most 50 m away; the same point as above switches it off |
 | `BSM_Sensor<n>_Width` | the width of the strip (1 m when 0, at most 20 m) |
-| `BSM_Sensor<n>_Section` | the part of the bus it sits on: 0 the front section, 1 the one behind the joint |
+| `BSM_Sensor<n>_Section` | the part of the bus it sits on: 0 the front section, 1 the one behind the joint; a section the bus does not have switches the sensor off |
 
 | Variable | What the game writes |
 | --- | --- |

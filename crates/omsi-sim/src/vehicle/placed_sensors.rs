@@ -3,6 +3,7 @@ use crate::collision::{Obb, strip};
 use omsi_script::VarId;
 
 const SENSORS: usize = 8;
+const MAX_OFFSET: f32 = 30.0;
 const MAX_REACH: f64 = 50.0;
 const MAX_WIDTH: f64 = 20.0;
 const KERB: f64 = 0.3;
@@ -96,6 +97,9 @@ impl VehicleInstance {
         let [x1, y1, x2, y2, width, section] = (ids.place)
             .map(|id| id.and_then(|id| self.state.vars.get(id as usize).copied()))
             .map(|v| v.unwrap_or(0.0));
+        if section < 0.0 || section.fract() != 0.0 || x1.hypot(y1) > MAX_OFFSET {
+            return None;
+        }
         let (at, turned) = match section as usize {
             0 => (self.position, self.body_rotation()),
             n => {

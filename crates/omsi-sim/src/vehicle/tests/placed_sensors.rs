@@ -80,11 +80,34 @@ fn a_sensor_that_is_not_placed_or_badly_placed_is_off() {
         assert!(b.placed_sensors().unwrap().area().is_none(), "{bad}");
     }
     place(&mut b);
-    b.set_var("BSM_Sensor1_Section", 3.0);
-    assert!(b.placed_sensors().unwrap().area().is_none());
+    for bad in [3.0, -1.0, -0.5, 0.5, f32::NAN, f32::INFINITY] {
+        b.set_var("BSM_Sensor1_Section", bad);
+        assert!(b.placed_sensors().unwrap().area().is_none(), "{bad}");
+    }
     b.set_var("BSM_Sensor1_Section", 0.0);
     b.set_var("BSM_Sensor1_Y2", -1.0e9);
     assert!(b.placed_sensors().unwrap().area().unwrap().radius() < 80.0);
+}
+
+#[test]
+fn sensors_far_apart_do_not_widen_the_search() {
+    let mut b = bus(&format!("{LIST}{}", LIST.replace("Sensor1", "Sensor2")));
+    place(&mut b);
+    let alone = b.placed_sensors().unwrap().area().unwrap().radius();
+    for (x, y) in [(1.0e5, 0.0), (0.0, -31.0), (1.0e30, 1.0e30)] {
+        for (name, value) in [("X1", x), ("Y1", y), ("X2", x), ("Y2", y + 7.0)] {
+            b.set_var(&format!("BSM_Sensor2_{name}"), value);
+        }
+        let area = b.placed_sensors().unwrap().area().unwrap();
+        assert_eq!(area.radius(), alone, "{x} {y}");
+    }
+    for (n, y1, y2) in [(1, 30.0, 1.0e9), (2, -30.0, -1.0e9)] {
+        for (name, value) in [("X1", 0.0), ("Y1", y1), ("X2", 0.0), ("Y2", y2)] {
+            b.set_var(&format!("BSM_Sensor{n}_{name}"), value);
+        }
+    }
+    let widest = b.placed_sensors().unwrap().area().unwrap().radius();
+    assert!(widest > alone && widest < 130.0, "{widest}");
 }
 
 #[test]
