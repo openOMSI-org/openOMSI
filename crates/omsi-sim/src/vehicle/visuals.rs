@@ -22,6 +22,14 @@ impl VehicleInstance {
             .fold(0.0, f32::max)
     }
 
+    /// The variables of the `[interiorlight]`s and what they hold now.
+    pub(super) fn saloon_lamps(&self) -> Vec<(omsi_script::VarId, f32)> {
+        (self.ty.model.interior_lights.iter())
+            .filter_map(|l| self.ty.program.var(&l.variable))
+            .map(|id| (id, self.state.vars[id as usize]))
+            .collect()
+    }
+
     /// The `[smoothskin]` meshes (the bellows of an articulated bus).
     pub fn skinned_meshes(&self) -> Vec<usize> {
         (0..self.ty.meshes.len())

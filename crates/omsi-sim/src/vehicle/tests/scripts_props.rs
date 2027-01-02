@@ -84,6 +84,35 @@ fn ai_scripts_receive_pedals_before_both_frame_variants() {
     }
 }
 
+#[test]
+fn a_headlight_flash_by_day_leaves_the_saloon_dark() {
+    // (as the stock `lights.osc` does it)
+    let mut v = crate::timetable_run::tests::script_test_vehicle(
+        "{frame_ai}\n(L.L.AI_Light) 0 > (S.L.saloon)\n(L.L.AI_Light) 1.5 > (S.L.high)\n{end}\n",
+        "AI_Light\nsaloon\nhigh\n",
+        "",
+    );
+    let ty = Arc::get_mut(&mut v.ty).unwrap();
+    ty.model.interior_lights.push(omsi_model::InteriorLight {
+        variable: "saloon".into(),
+        ..Default::default()
+    });
+    let mut seen = |lights, high_beam| {
+        let frame = AiFrame {
+            lights,
+            high_beam,
+            ..Default::default()
+        };
+        v.update_ai(0.02, &frame);
+        v.update_ai(0.02, &frame);
+        (v.var("saloon").unwrap(), v.var("high").unwrap())
+    };
+    assert_eq!(seen(false, false), (0.0, 0.0));
+    assert_eq!(seen(false, true), (0.0, 1.0));
+    assert_eq!(seen(true, true), (1.0, 1.0));
+    assert_eq!(seen(true, false), (1.0, 0.0));
+}
+
 /// A shadow blob at the model's z = 0 is laid onto the plane through the wheels: 15 cm
 /// up with the body sagging, and following a pitch; one axle gives a level plane.
 #[test]
