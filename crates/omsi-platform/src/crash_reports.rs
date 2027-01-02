@@ -37,6 +37,7 @@ const MESSAGES: &[&str] = &[
     "byte index # is not a char boundary",
     "byte index # is out of bounds",
     "memory allocation of # bytes failed",
+    "out of memory",
     "capacity overflow",
     "not implemented",
     "not yet implemented",

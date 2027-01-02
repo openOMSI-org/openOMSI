@@ -38,14 +38,8 @@ pub fn physical_memory() -> Option<u64> {
     }
     #[cfg(windows)]
     {
-        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-        let mut m = MEMORYSTATUSEX {
-            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: a MEMORYSTATUSEX with its length set, as the call wants it
-        unsafe { GlobalMemoryStatusEx(&mut m) }.ok()?;
-        (m.ullTotalPhys > 0).then_some(m.ullTotalPhys)
+        let all = windows_memory()?.ullTotalPhys;
+        (all > 0).then_some(all)
     }
     #[cfg(not(any(
         target_os = "macos",
@@ -69,14 +63,7 @@ pub fn available_memory() -> Option<u64> {
     }
     #[cfg(windows)]
     {
-        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-        let mut m = MEMORYSTATUSEX {
-            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: a MEMORYSTATUSEX with its length set, as the call wants it
-        unsafe { GlobalMemoryStatusEx(&mut m) }.ok()?;
-        Some(m.ullAvailPhys)
+        windows_memory().map(|m| m.ullAvailPhys)
     }
     #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
     {
@@ -84,15 +71,42 @@ pub fn available_memory() -> Option<u64> {
     }
 }
 
-/// Android is about to end apps for want of memory: since Android 14 it no longer says so.
+#[cfg(windows)]
+fn windows_memory() -> Option<windows::Win32::System::SystemInformation::MEMORYSTATUSEX> {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut m = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a MEMORYSTATUSEX with its length set, as the call wants it
+    unsafe { GlobalMemoryStatusEx(&mut m) }.ok()?;
+    Some(m)
+}
+
+/// Bytes Windows still grants this process, RAM and page file together: past it an allocation
+/// fails, and the game ends with it, however much RAM is free. None elsewhere.
+pub fn grantable_memory() -> Option<u64> {
+    #[cfg(windows)]
+    {
+        windows_memory().map(|m| m.ullAvailPageFile)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Android is about to end apps for want of memory (since Android 14 it no longer says so), or
+/// Windows to refuse the game's next allocation.
 /// At most once a minute, the time what was given up needs to show, and no more once giving up
 /// did not help.
 pub fn short_of_memory() -> bool {
     static TOLD: std::sync::Mutex<Option<(std::time::Instant, u64)>> = std::sync::Mutex::new(None);
-    if !cfg!(target_os = "android") {
-        return false;
-    }
-    let (Some(free), Some(all)) = (available_memory(), physical_memory()) else {
+    let free = match cfg!(target_os = "android") {
+        true => available_memory(),
+        false => grantable_memory(),
+    };
+    let (Some(free), Some(all)) = (free, physical_memory()) else {
         return false;
     };
     let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
@@ -192,6 +206,14 @@ mod tests {
         assert!(super::nearly_full(gb / 3, 6 * gb));
         assert!(super::recovered(gb * 3 / 2, 6 * gb));
         assert!(!super::recovered(gb * 3 / 4, 6 * gb), "barely better");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_says_what_it_still_grants() {
+        let all = super::physical_memory().unwrap();
+        assert!(super::available_memory().is_some_and(|free| free > 0 && free <= all));
+        assert!(super::grantable_memory().is_some_and(|free| free > 0));
     }
 
     #[test]

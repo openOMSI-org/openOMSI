@@ -350,8 +350,13 @@ fn ram_status() -> String {
                 .unwrap_or_default()
         );
     }
+    let grantable = crate::memory::grantable_memory()
+        .map(|g| format!(" ({} MB with the page file)", mb(g)))
+        .unwrap_or_default();
     match (game, free) {
-        (Some(g), Some(f)) => format!(", RAM: game {} MB, {} MB free", mb(g), mb(f)),
+        (Some(g), Some(f)) => {
+            format!(", RAM: game {} MB, {} MB free{grantable}", mb(g), mb(f))
+        }
         (None, Some(f)) => format!(", RAM: {} MB free", mb(f)),
         (Some(g), None) => format!(", RAM: game {} MB", mb(g)),
         (None, None) => String::new(),

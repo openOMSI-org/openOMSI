@@ -2,7 +2,7 @@
 
 use super::*;
 pub use omsi_platform::memory::short_of_memory;
-pub(crate) use omsi_platform::memory::{available_memory, physical_memory};
+pub(crate) use omsi_platform::memory::{available_memory, grantable_memory, physical_memory};
 
 pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
@@ -24,11 +24,35 @@ unsafe extern "C" {
         asked_peak: *mut usize,
         faults: *mut usize,
     );
+    fn mi_register_error(
+        told: Option<unsafe extern "C" fn(i32, *mut std::ffi::c_void)>,
+        arg: *mut std::ffi::c_void,
+    );
+}
+
+/// Rust ends the game at once when an allocation fails: its record then says so.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub(crate) fn record_failed_allocations() {
+    unsafe extern "C" fn failed(error: i32, _: *mut std::ffi::c_void) {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static TOLD: AtomicBool = AtomicBool::new(false);
+        const ENOMEM: i32 = 12;
+        if error == ENOMEM && !TOLD.swap(true, Ordering::Relaxed) {
+            omsi_platform::diagnostics::panicked(
+                serde_json::json!({"message": "out of memory", "build": omsi_platform::BUILD}),
+            );
+        }
+    }
+    // SAFETY: a function that lives as long as the program, and takes no argument of ours
+    unsafe { mi_register_error(Some(failed), std::ptr::null_mut()) };
 }
 
 /// The memory left and the machine's, when little is left.
 pub(crate) fn nearly_full() -> Option<(u64, u64)> {
-    available_memory()
+    [available_memory(), grantable_memory()]
+        .into_iter()
+        .flatten()
+        .min()
         .zip(physical_memory())
         .filter(|(f, t)| *f < (t / 20).max(512_000_000))
 }
@@ -87,9 +111,8 @@ pub(crate) fn give_back_all_freed_memory() {
     }
 }
 
-/// A phone's system is short of memory and ends apps next: the textures give way, the far
-/// ones first, and the heap's free pages go back.
-#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+/// The system is short of memory and ends the game next: the textures give way, the far ones
+/// first, and the heap's free pages go back.
 pub(crate) fn system_short_of_memory(app: Option<&App>) {
     log::warn!("the system is short of memory");
     if let Some(a) = app
@@ -276,6 +299,41 @@ pub(crate) fn effective_texture_memory_saver_for(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[test]
+    fn a_failed_allocation_is_in_the_record_of_the_game() {
+        const CHILD: &str = "FAILED_ALLOCATION_CHILD";
+        unsafe extern "C" {
+            fn mi_malloc(size: usize) -> *mut std::ffi::c_void;
+        }
+        if std::env::var_os(CHILD).is_some() {
+            omsi_platform::diagnostics::game_started(true);
+            super::record_failed_allocations();
+            // SAFETY: more than a process can address, so nothing is given out
+            assert!(unsafe { mi_malloc(1 << 47) }.is_null());
+            return;
+        }
+        let home = std::env::temp_dir().join(format!("omsi-no-memory-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let ended = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "memory::tests::a_failed_allocation_is_in_the_record_of_the_game",
+            ])
+            .env(CHILD, "1")
+            .env("OMSI_USER_DIR", &home)
+            .status()
+            .unwrap();
+        assert!(ended.success());
+        let told = std::fs::read_dir(home.join("diagnostics"))
+            .unwrap()
+            .flatten()
+            .any(|f| std::fs::read_to_string(f.path()).is_ok_and(|t| t.contains("out of memory")));
+        let _ = std::fs::remove_dir_all(&home);
+        assert!(told);
+    }
+
     #[test]
     fn the_textures_take_half_the_video_memory_of_a_card_of_its_own() {
         use std::sync::atomic::Ordering::Relaxed;
