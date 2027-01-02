@@ -12,7 +12,7 @@ use glam::{Vec2, Vec3};
 mod dent;
 mod glass;
 mod scuff;
-pub use dent::{Dent, KeepOut, apply_dent, dent_offset, unbent};
+pub use dent::{COARSER, Cut, Dent, KeepOut, apply_dent, cut_finer, dent_offset, push_in, unbent};
 pub use glass::glass_rim_mesh;
 pub use scuff::{Scuff, scuff_mesh};
 
@@ -396,6 +396,19 @@ pub fn pane_island(mesh: &MeshData, point: Vec3) -> Vec<usize> {
     let mut island = nearest.map_or_else(Vec::new, |n| faces.pane(n.1).concat());
     island.sort_unstable();
     island
+}
+
+/// Whether the pane `model` has nearest to `point` is still in `mesh`, the same before any
+/// blow bent it but without the panes that fell.
+pub fn has_pane(mesh: &MeshData, model: &MeshData, point: Vec3) -> bool {
+    let nearest = |mesh: &MeshData, point| {
+        let faces = Faces::of(mesh);
+        faces.nearest(0..faces.tris.len(), point)
+    };
+    nearest(model, point).is_some_and(|(_, _, on)| {
+        // (half a millimetre: the next pane may be a few of them away)
+        nearest(mesh, on).is_some_and(|(far, _, _)| far < 2.5e-7)
+    })
 }
 
 /// A pane of a mesh a blow reached.

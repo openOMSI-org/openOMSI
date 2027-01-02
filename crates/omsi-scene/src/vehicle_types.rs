@@ -1,5 +1,6 @@
 //! Vehicle render sets, slots, looks and the vehicle prefetch.
 use super::*;
+use crate::body_damage::{Blow, BrokenPane, MeshDone, ScratchLayer};
 
 /// GPU-side representation of a vehicle instance: one render instance per mesh.
 #[derive(Default)]
@@ -31,33 +32,24 @@ pub struct VehicleRender {
     /// bellows): (mesh index, the copy, the bone transforms it was last shaped for).
     pub skinned: Vec<(usize, MeshId, Vec<Mat4>)>,
     /// Vehicle meshes with per-instance collision damage: (mesh index, GPU copy, CPU geometry).
-    pub damaged: Vec<(usize, MeshId, omsi_geometry::MeshData)>,
+    pub damaged: Vec<(usize, MeshId, Arc<omsi_geometry::MeshData>)>,
     /// How far the blows moved each vertex of a mesh of `damaged`, by mesh index.
-    pub bent: Vec<(usize, Vec<glam::Vec3>)>,
+    pub bent: Vec<(usize, Arc<Vec<glam::Vec3>>)>,
     /// Overlays lying on the vehicle's meshes: the cracks over its broken glass and the
     /// scratches in its paint, (mesh index, instance, its own mesh), shown with the mesh.
     pub glass_cracks: Vec<(usize, usize, MeshId)>,
     /// The model's own mesh of each instance the realistic damage drew from a copy (mesh
     /// index, the set's mesh), for a repair to put back.
     pub damage_originals: Vec<(usize, MeshId)>,
-    /// The scratch layers among `glass_cracks`: (instance, its CPU geometry, which each
-    /// new scratch on the mesh adds to, and those scratches).
-    pub scratch_layers: Vec<(
-        usize,
-        omsi_geometry::MeshData,
-        Vec<omsi_geometry::damage::Scratch>,
-    )>,
+    /// The scratch layers among `glass_cracks`.
+    pub scratch_layers: Vec<ScratchLayer>,
     pub broken_panes: Vec<BrokenPane>,
     /// What the body took that is not drawn yet, the oldest first.
-    pub waiting: std::collections::VecDeque<omsi_sim::vehicle::BodyMark>,
-    /// The meshes being dented on a thread: the marks after those dents wait for them.
-    pub bending: Option<std::sync::mpsc::Receiver<Vec<BentMesh>>>,
-    /// The meshes whose cracks and scratches have to be laid anew.
-    pub stale_marks: Vec<usize>,
-    /// The cracks and scratches still being laid on threads of their own.
-    pub breaking: Vec<std::sync::mpsc::Receiver<LaidMark>>,
+    pub waiting: std::collections::VecDeque<Blow>,
+    /// The blows being worked out on a thread: what comes after them waits.
+    pub working: Option<std::sync::mpsc::Receiver<Vec<MeshDone>>>,
     /// The wheels a kerb has marked, as their files have them: (mesh, geometry).
-    pub wheels: Vec<(usize, omsi_geometry::MeshData)>,
+    pub wheels: Vec<(usize, Arc<omsi_geometry::MeshData>)>,
     /// An AI vehicle out of sight: its instances are hidden and not updated (see
     /// `Traffic::sync`).
     pub hidden: bool,
@@ -67,48 +59,6 @@ pub struct VehicleRender {
     /// The runs of lamp slots and which of the vehicle's lamps each holds.
     pub interior_blocks: std::cell::OnceCell<Vec<(u32, Vec<usize>)>>,
     pub own_set: Option<VehicleSet>,
-}
-
-/// A broken pane of a vehicle.
-pub struct BrokenPane {
-    pub glass: omsi_sim::vehicle::BrokenGlass,
-    /// The instance of its cracks, once they are made.
-    pub cracks: Option<usize>,
-    /// What stays in the frame of a tempered pane once it falls.
-    pub rim: Option<omsi_geometry::MeshData>,
-    pub fallen: bool,
-}
-
-/// A mesh of a vehicle as its blows bent it, ready to draw.
-pub struct BentMesh {
-    pub mesh: usize,
-    pub data: omsi_geometry::MeshData,
-    /// How far each vertex was moved.
-    pub moved: Vec<glam::Vec3>,
-    pub prepared: omsi_render::PreparedMesh,
-    /// What is left of its fallen panes, bent with their frames.
-    pub rims: Vec<(
-        omsi_sim::vehicle::BrokenGlass,
-        omsi_geometry::MeshData,
-        omsi_render::PreparedMesh,
-    )>,
-}
-
-/// What a thread laid on a mesh of a vehicle, ready to draw.
-pub enum LaidMark {
-    Cracks {
-        glass: omsi_sim::vehicle::BrokenGlass,
-        /// None: it is the pane of an earlier blow, or none at all.
-        cracks: Option<omsi_render::PreparedMesh>,
-        rim: Option<omsi_geometry::MeshData>,
-    },
-    /// The scratches of mesh `mesh`, `count` of them.
-    Scratches {
-        mesh: usize,
-        count: usize,
-        layer: omsi_geometry::MeshData,
-        prepared: omsi_render::PreparedMesh,
-    },
 }
 
 /// A material slot whose texture is generated per vehicle (text or script texture).

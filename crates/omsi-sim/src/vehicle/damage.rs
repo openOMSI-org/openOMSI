@@ -484,6 +484,10 @@ impl VehicleInstance {
                 };
                 let spread = self.dent_size(energy).map_or(0.0, |d| d.1 * 0.55);
                 for k in 0..count {
+                    // (the long scrapes need their share of the scratches a body takes)
+                    if k > 0 && self.damage.scratches >= 80 {
+                        break;
+                    }
                     let seed = seed.wrapping_add(k.wrapping_mul(0x6c07_8965));
                     let bits = seed.wrapping_mul(0x9e37_79b9);
                     let bits = (bits ^ bits >> 15).wrapping_mul(0x85eb_ca6b);

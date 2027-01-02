@@ -7,8 +7,13 @@ use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
 
-/// A mesh takes no finer faces past this many vertices.
-const MOST_VERTICES: usize = 90_000;
+/// The most vertices one blow adds to a mesh, and the most a mesh is cut up to.
+const ADDED_VERTICES: usize = 80_000;
+const MOST_VERTICES: usize = 400_000;
+
+/// How much coarser than they should be the faces may stay, tried in turn: all the meshes of
+/// a blow have to be cut alike, or a gap opens where they meet.
+pub const COARSER: [f32; 3] = [1.0, 2.0, 4.0];
 
 /// A blow that pushes a body in, in the frame of the mesh it is applied to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -135,20 +140,53 @@ pub fn dent_offset(dent: &Dent, p: Vec3) -> Vec3 {
     Crumple::of(dent).offset(p)
 }
 
-/// Push `mesh` in by `dent`. `moved` is how far each vertex is from where the model has it
-/// (empty or of another length: none has moved), and is kept up with the mesh: no vertex goes
-/// further than `max_depth` and `keep` allow. Faces too large to bend are cut into smaller
-/// ones first. The slots `glass` bend alike, but mirror the sky as the smoother sheet a pane
-/// is. False when nothing moved.
+/// [`cut_finer`] and [`push_in`] for a mesh no other meets. False when nothing moved.
 pub fn apply_dent(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent, glass: &[u32]) -> bool {
-    if !dent.sound() {
-        return false;
+    COARSER
+        .iter()
+        .any(|&coarser| cut_finer(mesh, moved, dent, coarser).is_some());
+    push_in(mesh, moved, dent, glass)
+}
+
+/// What [`cut_finer`] did to a mesh.
+pub struct Cut {
+    vertices: usize,
+    /// The faces as they were, when any was cut.
+    faces: Option<(Vec<u32>, Vec<(u32, u32, u32)>)>,
+}
+
+impl Cut {
+    pub fn undo(self, mesh: &mut MeshData, moved: &mut Vec<Vec3>) {
+        drop_vertices(mesh, moved, self.vertices);
+        if let Some((indices, ranges)) = self.faces {
+            (mesh.indices, mesh.ranges) = (indices, ranges);
+        }
     }
+}
+
+fn drop_vertices(mesh: &mut MeshData, moved: &mut Vec<Vec3>, from: usize) {
+    mesh.positions.truncate(from);
+    mesh.normals.truncate(from);
+    mesh.uvs.truncate(from);
+    moved.truncate(from);
+}
+
+fn fit(moved: &mut Vec<Vec3>, mesh: &MeshData) {
     if moved.len() != mesh.positions.len() {
         moved.clear();
         moved.resize(mesh.positions.len(), Vec3::ZERO);
     }
-    refine(mesh, moved, dent);
+}
+
+/// Push `mesh` in by `dent`. `moved` is how far each vertex is from where the model has it
+/// (empty or of another length: none has moved), and is kept up with the mesh: no vertex goes
+/// further than `max_depth` and `keep` allow. The slots `glass` bend alike, but mirror the sky
+/// as the smoother sheet a pane is. False when nothing moved.
+pub fn push_in(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent, glass: &[u32]) -> bool {
+    if !dent.sound() {
+        return false;
+    }
+    fit(moved, mesh);
     let crumple = Crumple::of(dent);
     let step = dent.grain() * 0.4;
     let mut smooth = vec![false; mesh.positions.len()];
@@ -195,10 +233,25 @@ fn edge_between(a: Vec3, b: Vec3) -> (Place, Place) {
     (a.min(b), a.max(b))
 }
 
-/// Cut the faces in reach of `dent` until none has an edge longer than its grain, those of
-/// both sides of an edge alike. A cut moves nothing: the mesh looks as before.
-fn refine(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent) {
-    let grain = dent.grain().powi(2);
+/// Cut the faces in reach of `dent` until none has an edge longer than its grain (times
+/// `coarser`), those of both sides of an edge alike. A cut moves nothing: the mesh looks as
+/// before. None, and the mesh as it was, when that takes too many vertices.
+pub fn cut_finer(
+    mesh: &mut MeshData,
+    moved: &mut Vec<Vec3>,
+    dent: &Dent,
+    coarser: f32,
+) -> Option<Cut> {
+    fit(moved, mesh);
+    let vertices = mesh.positions.len();
+    let uncut = Some(Cut {
+        vertices,
+        faces: None,
+    });
+    if !dent.sound() {
+        return uncut;
+    }
+    let grain = (dent.grain() * coarser).powi(2);
     let place = |mesh: &MeshData, moved: &[Vec3], t: [u32; 3]| {
         t.map(|i| mesh.positions[i as usize] - moved[i as usize])
     };
@@ -212,12 +265,8 @@ fn refine(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent) {
             && closest_point_on_triangle(dent.point, a, b, c).distance_squared(dent.point)
                 < dent.radius * dent.radius
     };
-    if mesh
-        .indices
-        .iter()
-        .any(|&i| i as usize >= mesh.positions.len())
-    {
-        return;
+    if mesh.indices.iter().any(|&i| i as usize >= vertices) {
+        return uncut;
     }
     // the faces that may be cut: those too large, and those that touch the box they fill
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
@@ -229,7 +278,7 @@ fn refine(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent) {
         }
     }
     if lo.x > hi.x {
-        return;
+        return uncut;
     }
     let mut kept: Vec<Vec<u32>> = Vec::with_capacity(mesh.ranges.len());
     let mut near: Vec<(usize, [u32; 3])> = Vec::new();
@@ -249,7 +298,7 @@ fn refine(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent) {
         }
         kept.push(rest);
     }
-    while mesh.positions.len() < MOST_VERTICES {
+    loop {
         let mut cut: Edges<(Place, Place), ()> = Edges::default();
         for &(_, t) in &near {
             let [a, b, c] = place(mesh, moved, t);
@@ -263,6 +312,16 @@ fn refine(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent) {
         }
         if cut.is_empty() {
             break;
+        }
+        // (no more vertices come than faces have a cut edge)
+        let most = (vertices + ADDED_VERTICES).min(MOST_VERTICES);
+        let coming = (near.iter().map(|&(_, t)| place(mesh, moved, t)))
+            .flat_map(|[a, b, c]| [(a, b), (b, c), (c, a)])
+            .filter(|&(a, b)| cut.contains_key(&edge_between(a, b)))
+            .count();
+        if mesh.positions.len() + coming > most {
+            drop_vertices(mesh, moved, vertices);
+            return None;
         }
         let mut middles: Edges<(u32, u32), u32> = Edges::default();
         let mut next = Vec::with_capacity(near.len() * 2);
@@ -286,11 +345,15 @@ fn refine(mesh: &mut MeshData, moved: &mut Vec<Vec3>, dent: &Dent) {
     for (r, t) in near {
         kept[r].extend(t);
     }
-    mesh.indices.clear();
+    let faces = (std::mem::take(&mut mesh.indices), mesh.ranges.clone());
     for (range, list) in mesh.ranges.iter_mut().zip(kept) {
         *range = (mesh.indices.len() as u32, list.len() as u32, range.2);
         mesh.indices.extend(list);
     }
+    Some(Cut {
+        vertices,
+        faces: Some(faces),
+    })
 }
 
 /// A new vertex half-way between two.
@@ -566,5 +629,33 @@ mod tests {
                 assert!(off < 0.001, "{p} is {off} m off the glass");
             }
         }
+    }
+
+    #[test]
+    fn a_mesh_too_large_to_cut_is_left_as_it_was() {
+        let one = two_panels();
+        let (mut many, mut moved) = (one.clone(), Vec::new());
+        for copy in 1..1000 {
+            many.positions.extend_from_slice(&one.positions);
+            many.normals.extend_from_slice(&one.normals);
+            many.uvs.extend_from_slice(&one.uvs);
+            many.indices
+                .extend(one.indices.iter().map(|i| i + copy * 8));
+        }
+        many.ranges = vec![(0, many.indices.len() as u32, 0)];
+        let before = many.clone();
+        let dent = blow(Vec3::new(3.0, 0.0, 0.2));
+        assert!(cut_finer(&mut many, &mut moved, &dent, 1.0).is_none());
+        assert_eq!(many.positions, before.positions);
+        assert_eq!(
+            (&many.indices, &many.ranges),
+            (&before.indices, &before.ranges)
+        );
+        let (mut few, mut moved) = (two_panels(), Vec::new());
+        let cut = cut_finer(&mut few, &mut moved, &dent, 1.0).unwrap();
+        assert!(few.positions.len() > 8);
+        cut.undo(&mut few, &mut moved);
+        assert_eq!((few.positions.len(), moved.len()), (8, 8));
+        assert_eq!(few.indices, two_panels().indices);
     }
 }

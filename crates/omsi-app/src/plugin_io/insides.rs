@@ -35,7 +35,7 @@ pub(crate) fn bus_meshes(app: &App) -> Vec<BusMesh> {
         .enumerate()
         .map(|(i, m)| {
             let own = p.render.damaged.iter().find(|(k, _, _)| *k == i);
-            let data = own.map(|(_, _, d)| d).unwrap_or(&m.data);
+            let data = own.map(|(_, _, d)| &**d).unwrap_or(&m.data);
             BusMesh {
                 index: i,
                 file: m.file.to_string_lossy().into_owned(),
@@ -91,11 +91,23 @@ pub(crate) fn bus_mesh_set(app: &mut App, i: usize, g: MeshGeometry) -> Result<(
             let data = omsi_scene::gpu_mesh_of(&ty, i).ok_or("the mesh has no geometry")?;
             let id = r.add_mesh(scene, &data);
             r.set_instance_mesh(scene, instance, id);
-            p.render.damaged.push((i, id, data));
+            p.render.damaged.push((i, id, std::sync::Arc::new(data)));
             p.render.damaged.len() - 1
         }
     };
     let (_, id, data) = &mut p.render.damaged[k];
+    let data = std::sync::Arc::make_mut(data);
+    // (the dents added vertices to a mesh the plugin knows from before)
+    if g.indices.is_empty()
+        && g.positions.len() < data.positions.len()
+        && let Some(model) = omsi_scene::gpu_mesh_of(&ty, i)
+        && g.positions.len() == model.positions.len()
+    {
+        *data = model;
+        let new = r.add_mesh(scene, data);
+        r.set_instance_mesh(scene, instance, new);
+        r.free_mesh(scene, std::mem::replace(id, new));
+    }
     let v = |a: &[f32; 3]| glam::Vec3::from_array(*a);
     if g.indices.is_empty() {
         if g.positions.len() != data.positions.len() {
@@ -136,6 +148,8 @@ pub(crate) fn bus_mesh_set(app: &mut App, i: usize, g: MeshGeometry) -> Result<(
         r.free_mesh(scene, *id);
         *id = new;
     }
+    // (how it is now is how the plugin wants it: the next dent starts from there)
+    p.render.bent.retain(|(m, _)| *m != i);
     Ok(())
 }
 
@@ -161,7 +175,7 @@ pub(crate) fn bus_mesh_reset(app: &mut App, i: usize) -> bool {
     let (_, old, data) = &mut p.render.damaged[k];
     r.free_mesh(scene, *old);
     *old = new;
-    *data = fresh;
+    *data = std::sync::Arc::new(fresh);
     p.render.bent.retain(|(m, _)| *m != i);
     true
 }

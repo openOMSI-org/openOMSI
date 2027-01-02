@@ -414,7 +414,7 @@ pub(crate) static FNS: &[ApiFn] = &[
         "vehicle",
         [p("index", "integer"), p("mesh", "table")],
         "true, or false and the reason",
-        "Draws mesh `index` of the player's bus with other geometry: `{positions, normals, uvs, indices}` as `bus.mesh_get` gives it. With the same number of vertices and no `indices` only the vertices move (a dent, a bend, a door that warps); with `indices` the mesh is made anew. Missing normals are worked out, missing uvs kept. Only this bus changes, not others of its type; the change lasts until `bus.mesh_reset` or the player leaves the bus.",
+        "Draws mesh `index` of the player's bus with other geometry: `{positions, normals, uvs, indices}` as `bus.mesh_get` gives it. With the same number of vertices and no `indices` only the vertices move (a dent, a bend, a door that warps); with `indices` the mesh is made anew. Missing normals are worked out, missing uvs kept. Only this bus changes, not others of its type; the change lasts until `bus.mesh_reset` or the player leaves the bus. A dent adds vertices to the mesh: read it again with `bus.mesh_get` before you move the vertices of a bus that crashed. With as many vertices as the model has, the mesh is drawn from the model again and loses its dents.",
         NEW,
         VehicleWrite,
         true,

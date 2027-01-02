@@ -395,14 +395,14 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   paint, as long as the slide went on: a scuffed band with bare metal and gouged paint in it.
   It follows the curve of the body. Each scratch also carries a dark rub mark, 20 to 40 cm
   long, of a random size and place. A light knock without a slide leaves such a mark on the
-  spot. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
+  spot, a hard one several all over the dent. Wheels (meshes turned by `Wheel_Rotation_*`) take none.
 - **Glass.** A windscreen is laminated: it cracks in a web round a crushed spot and stays in
   its frame. A side or rear window is tempered: it crumbles into small cubes over the whole
   pane, and most of the time it falls out a moment later: its crumbs lie on the road for about
   two minutes, and a ragged rim stays in the frame.
-  The cracks, the crumbs and the rim follow the bend of the body, and a tempered pane always
-  falls out once its frame is pushed in by more than 8 cm. A blow too light or too slow to
-  break glass bends the body by 4 cm at most.
+  The cracks, the crumbs and the rim follow the bend of the body. A tempered pane always falls
+  out when the blow that breaks it pushes its frame in by more than 8 cm. A blow too light or
+  too slow to break glass bends the body by 4 cm at most.
   openOMSI takes a pane named like a windscreen, or one facing forward at the front, for a
   windscreen, and any other pane for tempered glass. Every window near the blow breaks; the
   partitions inside do not, unless `[damage_glass]` names them. In a
@@ -445,7 +445,7 @@ A vehicle works without any of them. OMSI 2 skips them.
 | `[damage_stiffness]` + a number | `.bus`, `.ovh` | How hard the body is: `2` dents half as deep and over a smaller area, `0.5` twice as deep. The default is `1`. |
 | `[damage_max_depth]` + metres | `.bus`, `.ovh` | How far a panel can be pushed in at most, all blows together. The default is `0.35`. |
 | `[damage_no_scratches]` | `.bus`, `.ovh` | The paint takes no scratches. |
-| `[damage_rigid]` + a mesh | `.bus`, `.ovh` | This mesh is never dented: a frame, the chassis, a part that should keep its shape. One keyword per mesh. |
+| `[damage_rigid]` + a mesh | `.bus`, `.ovh` | This mesh is never dented: a frame, the chassis, a part that should keep its shape. Glass bends too: name the panes of a rigid frame as well. One keyword per mesh. |
 | `[damage_glass]` + a mesh + a kind | `.bus`, `.ovh` | How this pane breaks: `laminated` (a web of cracks, stays in), `tempered` (crumbles, falls out) or `none` (a mesh whose name only sounds like glass, or glass that never breaks). |
 | `[damage_engine]` + x, y, z | `.bus`, `.ovh` | Where the engine is, in the vehicle's frame (x right, y forward, z up, metres). |
 | `[damage_engine_none]` | `.bus`, `.ovh` | No engine to damage. |
