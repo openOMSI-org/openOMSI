@@ -273,20 +273,24 @@ pub struct Pipeline {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct DrawnLag {
     lag: f32,
-    idle: f32,
+    stepped: f32,
 }
 
 impl DrawnLag {
     const SETTLE: f32 = 1.0;
     const EASE: f32 = 0.1;
     const LONGEST: f32 = 0.1;
-    /// Without a step for this long (s), the cars are not stepped here any more.
-    const IDLE: f32 = 0.25;
+    /// So long after a step (s) the cars still count as stepped here.
+    const KEEP: f32 = 0.25;
 
     pub(crate) fn note(&mut self, owed: f32, frame_secs: f32) {
         let secs = frame_secs.clamp(0.0, Self::LONGEST);
-        self.idle = if owed > 0.0 { 0.0 } else { self.idle + secs };
-        let usual = if self.idle < Self::IDLE { secs } else { 0.0 };
+        self.stepped = if owed > 0.0 {
+            Self::KEEP
+        } else {
+            self.stepped - secs
+        };
+        let usual = if self.stepped > 0.0 { secs } else { 0.0 };
         let most = Self::EASE * secs;
         self.lag += ((usual - self.lag) * secs / Self::SETTLE).clamp(-most, most);
     }
