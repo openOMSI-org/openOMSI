@@ -93,7 +93,15 @@ push waits for the build of the one before it, and only the newest waiting push 
    instead (waiting for that build if it still runs), and nothing is built twice. Commits since
    then that only change `CHANGELOG.md` or the documentation do not matter
    (`scripts/release/find-build.sh`).
-4. It creates the pre-release `v<version>`, tagged on that commit.
+4. It puts the files into a draft release, which only maintainers see, and waits.
+5. Try the files of the draft (the run's summary links to it). Its notes can be edited there too.
+6. In the run, press **Review deployments**, tick `publish-release`, then:
+   - **Approve and deploy**: the draft becomes the pre-release `v<version>`, tagged on that commit.
+   - **Reject**: nothing is published and the number stays free. The next release replaces the draft.
+
+One of the reviewers of the `publish-release` environment has to approve (**Settings →
+Environments**). Without an answer the run ends after 30 days, unpublished. Another release
+started meanwhile waits for that answer.
 
 The release carries:
 

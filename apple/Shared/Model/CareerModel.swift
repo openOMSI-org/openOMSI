@@ -82,7 +82,7 @@ struct CareerReport: Codable, Identifiable {
     var id: String { date }
 }
 
-struct CareerBusModel: Codable { var bus: String; var name: String; var electric: Bool? }
+struct CareerBusModel: Codable { var bus: String; var name: String; var electric: Bool?; var maker, link: String? }
 
 struct FirmBus: Codable, Identifiable {
     var id: String
@@ -356,6 +356,24 @@ final class CareerModel {
 
     func grade(_ mark: Double) -> String {
         script.call("gradeOf", mark, view?.good ?? 0, view?.great ?? 0).string.map { tr($0) } ?? ""
+    }
+
+    /// The player chooses a picture for a company; `then` gets it as `logo` makes it.
+    func pickLogo(_ store: LauncherStore, then: @escaping (String) -> Void) {
+        Platform.pick(folder: false, types: ["png", "jpg", "jpeg", "heic", "webp"]) { url in
+            guard let url else { return }
+            let path = Platform.importForInstall(url)
+            defer { url.stopAccessingSecurityScopedResource() }
+            guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)), let image = CGImage.of(data) else {
+                store.say(String(localized: "This file is not a picture the launcher can read."), error: true)
+                return
+            }
+            guard let png = self.logo(image) else {
+                store.say(String(localized: "This picture is too detailed for a logo. Try a simpler one."), error: true)
+                return
+            }
+            then(png)
+        }
     }
 
     func model(_ name: String, _ args: Any...) -> JSON { model(name, with: args) }

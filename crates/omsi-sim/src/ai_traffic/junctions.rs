@@ -662,6 +662,11 @@ impl TrafficSim {
     /// The junction on car `i`'s way within `within` metres: its lanes that cross or meet
     /// others (or a footpath), and the lane after it.
     pub fn junction_ahead(&self, way: &[(usize, f32)]) -> Option<Junction> {
+        self.junction_from(way, 0)
+    }
+
+    /// The same, looking from the lane `first` of the way on.
+    fn junction_from(&self, way: &[(usize, f32)], first: usize) -> Option<Junction> {
         let has = |l: usize| !self.net.crossings[l].is_empty() || !self.net.walks[l].is_empty();
         let object = |l: usize| {
             self.net.lanes[l]
@@ -669,8 +674,28 @@ impl TrafficSim {
                 .filter(|_| self.net.lanes[l].source == 2)
                 .map(|k| (k.tile, k.id))
         };
+        // A narrow place close behind belongs to it, also over a further junction: nobody waits
+        // for it inside the junction or in another narrow place.
+        let end = |k: usize| way[k].1 + self.net.lanes[way[k].0].length();
+        let narrow_close = |start: f32, k: usize| {
+            let mut road = way[k].1;
+            for n in k..way.len() {
+                if way[n].1 >= road + WAITING_ROOM {
+                    return false;
+                }
+                if self.net.is_narrow(way[n].0) {
+                    let rest = (n..way.len()).take_while(|&m| self.net.is_narrow(way[m].0));
+                    let inside = n == k && k > 0 && self.net.is_narrow(way[k - 1].0);
+                    return inside || rest.last().is_some_and(|m| end(m) - start <= LONGEST_CHAIN);
+                }
+                if has(way[n].0) {
+                    road = end(n);
+                }
+            }
+            false
+        };
         let mut j: Option<Junction> = None;
-        for (k, &(l, d)) in way.iter().enumerate() {
+        for (k, &(l, d)) in way.iter().enumerate().skip(first) {
             match j.as_mut() {
                 None => {
                     if has(l) {
@@ -690,7 +715,9 @@ impl TrafficSim {
                     }
                 }
                 Some(jn) => {
-                    if object(l).is_some() && object(l) == object(jn.lanes[0].0) {
+                    let same =
+                        object(l).is_some() && object(l) == object(jn.lanes[jn.lanes.len() - 1].0);
+                    if same || narrow_close(jn.lanes[0].1, k) {
                         jn.lanes.push((l, d));
                     } else {
                         jn.exit = Some((l, d));
@@ -700,6 +727,43 @@ impl TrafficSim {
             }
         }
         j
+    }
+
+    /// `junction_stop` at `jn`; going through a narrow place, the car gives way at the junction
+    /// behind it as well, before it is out.
+    #[allow(clippy::too_many_arguments)]
+    pub fn junctions_stop(
+        &mut self,
+        i: usize,
+        jn: &Junction,
+        way: &[(usize, f32)],
+        lead: Option<Lead>,
+        on_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
+        coming: &HashMap<usize, Vec<(usize, f32)>>,
+        book: &mut ClaimBook,
+        walkers: &HashMap<usize, Vec<f32>>,
+    ) -> Option<f32> {
+        let at = self.junction_stop(i, jn, way, lead, on_lane, coming, book, walkers);
+        let (first, last) = (jn.lanes[0].0, jn.lanes[jn.lanes.len() - 1]);
+        if at.is_some() || !self.net.is_narrow(last.0) || !self.cars[i].reserved.contains(&first) {
+            return at;
+        }
+        let from = way.iter().position(|w| *w == last)? + 1;
+        let light = self.cars[i].light_at;
+        let next = self
+            .junction_from(way, from)
+            .filter(|n| light.is_none_or(|l| n.lanes[0].1 < l - 0.5))?;
+        let at = self.junction_stop(i, &next, way, lead, on_lane, coming, book, walkers);
+        // (waiting there it lets all its claims go, and it is in the narrow place)
+        let lanes: Vec<usize> = jn.lanes.iter().map(|x| x.0).collect();
+        book.claim(i, &lanes);
+        let reserved = &mut self.cars[i].reserved;
+        for l in lanes {
+            if !reserved.contains(&l) {
+                reserved.push(l);
+            }
+        }
+        at
     }
 
     /// Right of way at the junction ahead of car `i`: where it has to wait (distance from
@@ -785,6 +849,7 @@ impl TrafficSim {
             committed,
             patience,
             long_waiter,
+            if queued { 0.0 } else { wait },
             explain,
             stop_at,
         );
@@ -1306,6 +1371,13 @@ impl TrafficSim {
             .or_else(|| self.cars.iter().find(|x| x.id == id))
     }
 }
+
+/// Road a vehicle needs between a junction and a narrow place to wait there (m).
+const WAITING_ROOM: f32 = 12.0;
+/// Junctions and narrow places in a row are one up to this length (m): over it the next place is
+/// waited for where it is, or one car would keep the whole street to itself. A car sees its way
+/// for 200 m and decides at most 70 m before, so it never sees only a part of one.
+const LONGEST_CHAIN: f32 = 120.0;
 
 // vehicles on the other lane, or coming to it
 pub(super) fn vehicles_toward<'a>(

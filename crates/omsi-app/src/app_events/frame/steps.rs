@@ -123,6 +123,22 @@ pub(crate) fn blind_spot(t: &traffic::Traffic, player: Option<&mut Player>) {
     p.vehicle.apply_blind_spot(spot);
 }
 
+pub(crate) fn script_traffic_queries(t: &traffic::Traffic, player: Option<&mut Player>) {
+    let Some(p) = player else { return };
+    if p.vehicle.wants_path_info() {
+        let info = t
+            .sim
+            .path_info(p.vehicle.position, p.vehicle.body_heading());
+        p.vehicle.apply_path_info(info);
+    }
+    if p.vehicle.wants_raycast_ai() {
+        p.vehicle.host.extended.ai_boxes = t.sim.ai_boxes_near(
+            p.vehicle.position,
+            omsi_sim::host::extended::MAX_RAYCAST_RANGE,
+        );
+    }
+}
+
 /// The AI vehicles round the player's bus that it collides with (none with `collide` off:
 /// the options' [no_collision_vehToVeh], the bus drives through the traffic).
 pub(crate) fn traffic_boxes(t: &traffic::Traffic, player: Option<&mut Player>, collide: bool) {
@@ -625,6 +641,36 @@ pub(crate) fn duty_step(
     note
 }
 
+/// What a frame's spray pass has to do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SprayJob {
+    /// New dust may rise.
+    pub(super) dust: bool,
+    /// The road is dry: nothing but leaves, which need few of the lookups.
+    pub(super) only_leaves: bool,
+    /// No leaf comes up from under the snow.
+    pub(super) snowy: bool,
+}
+
+impl SprayJob {
+    /// `work`: whether water or dust is due, and may throw new dust (`spray_work`); `leaves`:
+    /// some lie on the ground or fly.
+    pub(crate) fn of(work: Option<bool>, leaves: bool, snowy: bool) -> Option<Self> {
+        match work {
+            Some(dust) => Some(SprayJob {
+                dust,
+                only_leaves: false,
+                snowy,
+            }),
+            None => leaves.then_some(SprayJob {
+                dust: false,
+                only_leaves: true,
+                snowy,
+            }),
+        }
+    }
+}
+
 /// The tyres' spray (see `puddles`): what every vehicle's tyres throw up from the water on
 /// the road, `wetness` as wet as the picture draws it, the air moving with `wind`. At a
 /// lower `quality` (`rain::quality`) only the player's bus throws spray (1), or none (0):
@@ -643,7 +689,11 @@ pub(crate) fn throw_spray(
     world: &World,
     wetness: f32,
     quality: u8,
-    tyre_dust: bool,
+    SprayJob {
+        dust: tyre_dust,
+        only_leaves,
+        snowy,
+    }: SprayJob,
 ) {
     let mut vehicles: Vec<(u64, &omsi_sim::VehicleInstance)> = Vec::new();
     if let Some(p) = player.filter(|_| quality > 0) {
@@ -673,7 +723,22 @@ pub(crate) fn throw_spray(
                 .map(|(id, r)| (puddles::REMOTE_KEY | *id as u64, r.vehicle())),
         );
     }
+    if only_leaves {
+        // (the player's bus stays: no leaf flies through its cab)
+        vehicles.retain(|(key, v)| {
+            *key == 0
+                || v.physics.speed.abs() > 2.0
+                    && v.position.distance(eye) < puddles::LEAF_RANGE + 20.0
+        });
+    }
     spray.frame(dt, &vehicles, eye, wind, &|x, y, z| {
+        let leaves = !snowy && world.leaves_at(x, y);
+        if only_leaves {
+            return puddles::Water {
+                leaves,
+                ..Default::default()
+            };
+        }
         if world.roofed_at(x, y, z) {
             return puddles::Water {
                 // (a roofed tyre can shed dust in the rain only when dust is enabled)
@@ -682,10 +747,12 @@ pub(crate) fn throw_spray(
                 } else {
                     0.0
                 },
+                leaves,
                 ..Default::default()
             };
         }
         let mut w = puddles::water_at(x, y, world.wet_road_at(x, y, wetness));
+        w.leaves = leaves;
         // (only a dry surface can throw dust, so a wet frame needs no lookup, and a
         // disabled setting leaves the water untouched even after the rain)
         if tyre_dust && wetness < 0.15 {
@@ -755,8 +822,11 @@ pub(crate) fn picture_lighting(
         lighting.cloud_density = 0.0;
         lighting.cloud_layer = None;
     }
-    lighting.wetness = omsi_weather::conditions::drawn_wetness(
-        omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
+    (lighting.snow, lighting.wetness) = omsi_weather::conditions::snow_or_water(
+        lighting.snow,
+        omsi_weather::conditions::drawn_wetness(
+            omsi_cfg::flags::OMSI_WETNESS.parse().unwrap_or(wetness),
+        ),
     );
     dress_lighting(&mut lighting, world, inside, settings);
     // (the air the glass meets: the bus's own speed against the weather's wind)
@@ -765,7 +835,7 @@ pub(crate) fn picture_lighting(
         .unwrap_or_default()
         - weather.map(crate::rain::weather_wind).unwrap_or_default();
     lighting.animation_time = Some(animation_time);
-    lighting.condensation = cabin_air.appearance();
+    lighting.condensation = cabin_air.appearance_with(settings.window_mist);
     // (the cabin's air against the street's cold decides how much ice grows on the panes;
     // the defroster's reach is how far up the windscreen it has cleared)
     let outside = weather.map_or(cabin_air.temp, |w| w.temp.0);
@@ -774,6 +844,14 @@ pub(crate) fn picture_lighting(
     } else {
         0.0
     };
+    // (another bus the camera rides in keeps its own glass)
+    if settings.windshield_imperfections
+        && let (Some(seen), Some(own)) = (inside, driven)
+        && std::ptr::eq(seen, own)
+    {
+        lighting.windshield_imperfections = 1.0;
+        lighting.windshield_imperfections_seed = own.windshield_seed();
+    }
     lighting.glass_defrost = omsi_weather::condensation::defrost(cabin_air);
     lighting.glass_snow = driven.is_some_and(|v| v.glass_holds_snow());
     lighting.cabin_light = inside.map(|v| v.interior_light()).unwrap_or(0.0);

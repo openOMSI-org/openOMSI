@@ -17,6 +17,7 @@ YML = os.path.join(ROOT, "crates", "omsi-app", "locales", "app.yml")
 OUT = os.path.join(ROOT, "apple", "Resources", "Localizable.xcstrings")
 INFO_OUT = os.path.join(ROOT, "apple", "Resources", "InfoPlist.xcstrings")
 GRADES = os.path.join(ROOT, "crates", "omsi-career", "src", "score.rs")
+LEVELS = os.path.join(ROOT, "crates", "omsi-launcher-core", "src", "graphics_levels.rs")
 LANGS = os.path.join(ROOT, "crates", "omsi-cfg", "src", "lang.rs")
 PLISTS = [os.path.join(ROOT, "apple", p, "Info.plist") for p in ("iOS", "macOS")]
 
@@ -91,7 +92,8 @@ def shared_texts():
         if f.endswith(".js") and f.startswith(("settings-", "action-names", "controller-model")):
             for single, double in lit.findall(open(os.path.join(pages, f), encoding="utf-8").read()):
                 texts.add(re.sub(r"\\(['\"\\])", r"\1", single or double))
-    return texts
+    companies = open(os.path.join(ROOT, "launcher", "ui", "js", "shared-company-model.js"), encoding="utf-8").read()
+    return texts | {single or double for single, double in lit.findall(companies)}
 
 
 def grade_titles():
@@ -99,6 +101,14 @@ def grade_titles():
     titles = set(re.findall(r'Grade::\w+ => "([^"]+)"', open(GRADES, encoding="utf-8").read()))
     assert titles, f"no grade titles in {GRADES}"
     return titles
+
+
+def level_texts():
+    # (the short graphics page's levels reach the Swift page at run time too)
+    code = open(LEVELS, encoding="utf-8").read().split("#[cfg(test)]")[0]
+    texts = set(re.findall(r'(?:label|help): "([^"]+)"', code)) | set(re.findall(r'\(\s*"([A-Z][^"]*)",', code))
+    assert texts, f"no levels in {LEVELS}"
+    return texts
 
 
 def write(strings, out=OUT):
@@ -138,7 +148,7 @@ def main():
             table.setdefault(text, tr)
     # (what the career's rules and the companies answer reaches the pages at run time)
     said = {text for name in ("career", "companies") for text in read_yml(os.path.join(os.path.dirname(YML), name + ".yml"))}
-    used = swift_texts() | shared_texts() | grade_titles() | said
+    used = swift_texts() | shared_texts() | grade_titles() | level_texts() | said
     strings = {}
     for text in sorted(used):
         tr = table.get(text)

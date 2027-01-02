@@ -71,6 +71,7 @@ pub mod populate;
 #[rustfmt::skip]
 pub mod buses;
 mod changeover;
+pub mod demand;
 pub mod events;
 pub mod lost_property;
 pub mod loud;
@@ -192,6 +193,8 @@ mod button_door_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod no_ticket_tests;
+#[cfg(test)]
+mod conductor_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod late_tolerance_tests;

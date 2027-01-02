@@ -442,6 +442,7 @@ pub(crate) fn spawn_player_prepared(
         .map(|k| k.with_game_defaults().vehicles)
         .unwrap_or_default();
     let mut p = new_player(vehicle, render, trailer_renders, bindings, rail_bound, &vt);
+    p.ibis_background = args.offscreen.is_none();
     if let Some(net) = wires {
         p.trolley_view = Some(Box::new(omsi_scene::trolley_view::TrolleyView::new(
             renderer, scene, net,

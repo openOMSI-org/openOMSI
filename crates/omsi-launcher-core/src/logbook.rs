@@ -4,6 +4,40 @@
 use super::Session;
 use serde::{Deserialize, Serialize};
 
+pub(crate) fn sessions() -> Vec<Session> {
+    let dir = crate::data_dir().join("sessions");
+    let mut out: Vec<Session> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                // (not a copy left beside its file by a game that was killed while writing)
+                .filter(|p| p.extension().is_some_and(|e| e == "json"))
+                .filter_map(|p| std::fs::read_to_string(p).ok())
+                .filter_map(|t| serde_json::from_str::<Session>(&t).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by(|a, b| b.time.cmp(&a.time));
+    out
+}
+
+pub(crate) fn level_of(xp: i64) -> (i64, i64) {
+    let level = ((xp as f64 / 250.0).sqrt().floor() as i64) + 1;
+    let next = (level * level) as i64 * 250;
+    (level, next)
+}
+
+/// The speed-camera fines: of the personnel file, or without one of the sessions together.
+pub(crate) fn camera_fines(
+    driver: Option<&omsi_content::driver::Driver>,
+    sessions: &[Session],
+) -> i32 {
+    driver.map_or_else(
+        || sessions.iter().map(|s| s.speed_cameras).sum(),
+        |d| d.speed_camera_fines,
+    )
+}
+
 /// A finished trip, as `Career::log_trip` writes it.
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(default)]
@@ -12,6 +46,7 @@ pub struct Trip {
     pub line: String,
     pub tour: String,
     pub terminus: String,
+    pub number: usize,
     pub map: String,
     pub bus: String,
     pub metres: f64,
@@ -128,7 +163,7 @@ mod tests {
 
     #[test]
     fn a_trip_is_read_as_the_game_writes_it() {
-        let text = r#"[{"time": 1766000900, "line": "5", "tour": "1", "terminus": "Muzealna",
+        let text = r#"[{"time": 1766000900, "line": "5", "tour": "1", "number": 3, "terminus": "Muzealna",
             "map": "maps/M/global.cfg", "bus": "Vehicles/A/A.bus", "metres": 8000.0,
             "served": 18, "stops": 20, "total": 91.5, "grade": "Right on track",
             "parts": {"punctuality": 90.0, "smoothness": 85.0, "safety": 100.0,

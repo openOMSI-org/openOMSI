@@ -97,9 +97,11 @@ impl Humans {
         self.lost.on = s.pax_lost_property;
         self.loud.on = s.pax_loud;
         self.school.on = s.pax_school;
+        self.demand.set_enabled(s.pax_dynamic_demand);
         self.questions.on = s.pax_questions;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
+        self.conductor = s.pax_conductor;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
             g.late_tolerance_min(s.pax_late_tolerance_min)
         });

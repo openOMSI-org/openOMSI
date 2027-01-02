@@ -45,6 +45,7 @@ struct Camera {
     spot: array<vec4<f32>, 4>,
     // (the `ground_bump` option: unread here; kept so this copy stays the full layout)
     ground: vec4<f32>,
+    windshield: array<vec4<f32>, 16>,
 };
 @group(0) @binding(0) var<uniform> camera: Camera;
 
@@ -338,21 +339,32 @@ fn gathered_air_light(at: vec2<f32>, len: f32) -> vec3<f32> {
     let f = hp - floor(hp);
     // (the last row is the sun's, see `fs_fog_lamps`)
     let hd = vec2<i32>(textureDimensions(t_fog)) - vec2<i32>(1, 2);
-    // (not one of the sixteen half-size rays holds any light: no lamp's cone and no shaft
-    // here - most of a picture in clear air - and the weighted sum below would only add up
-    // zeros, so it is not worked out. All sixteen, the whole footprint of the tent: a lit
-    // ray at its edge still lights the pixel. Four filtered reads between the texels see
-    // them all)
     let texel = 1.0 / vec2<f32>(textureDimensions(t_fog));
     let last = vec2<f32>(hd) + vec2<f32>(0.5);
-    var lit = false;
-    for (var k = 0; k < 4; k = k + 1) {
-        let corner = vec2<f32>(base + vec2<i32>(k & 1, k >> 1) * 2);
-        let at4 = clamp(corner, vec2<f32>(0.5), last) * texel;
-        lit = lit || any(textureSampleLevel(t_fog, s_light, at4, 0.0).rgb != vec3<f32>(0.0));
-    }
-    if (!lit) {
+    // The B-spline below in four filtered reads. Nothing in them: no ray here holds light.
+    let g = 1.0 - f;
+    let near = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+    let far = f * f * f / 6.0;
+    let w0 = g * g * g / 6.0 + near;
+    let w1 = 1.0 - w0;
+    let at0 = clamp(vec2<f32>(base) - 0.5 + near / w0, vec2<f32>(0.5), last) * texel;
+    let at1 = clamp(vec2<f32>(base) + 1.5 + far / w1, vec2<f32>(0.5), last) * texel;
+    let s00 = textureSampleLevel(t_fog, s_light, at0, 0.0).rgb;
+    let s10 = textureSampleLevel(t_fog, s_light, vec2<f32>(at1.x, at0.y), 0.0).rgb;
+    let s01 = textureSampleLevel(t_fog, s_light, vec2<f32>(at0.x, at1.y), 0.0).rgb;
+    let s11 = textureSampleLevel(t_fog, s_light, at1, 0.0).rgb;
+    if (all(max(max(abs(s00), abs(s10)), max(abs(s01), abs(s11))) == vec3<f32>(0.0))) {
         return vec3<f32>(0.0);
+    }
+    // Sixteen rays as long as this pixel's: the distance weighs them all alike.
+    var apart = 0.0;
+    for (var k = 0; k < 4; k = k + 1) {
+        let corner = clamp(vec2<f32>(base + vec2<i32>(k & 1, k >> 1) * 2), vec2<f32>(0.5), last) * texel;
+        let d = abs(textureGather(3, t_fog, s_light, corner) - len);
+        apart = max(apart, max(max(d.x, d.y), max(d.z, d.w)));
+    }
+    if (apart < 0.08 * (0.05 * len + 0.5)) {
+        return (s00 * w0.x + s10 * w1.x) * w0.y + (s01 * w0.x + s11 * w1.x) * w1.y;
     }
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;

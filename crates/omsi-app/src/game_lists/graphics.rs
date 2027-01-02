@@ -405,13 +405,17 @@ pub(super) fn restore_runtime_graphics(
     target.street_light = source.street_light.clone();
     target.rain_quality = source.rain_quality.clone();
     target.vehicle_smoke = source.vehicle_smoke.clone();
+    target.fireworks = source.fireworks.clone();
     target.puddles = source.puddles.clone();
     target.windy_trees = source.windy_trees.clone();
     target.moving_tree_shadows = source.moving_tree_shadows;
     target.stars_twinkle = source.stars_twinkle;
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
+    target.window_mist = source.window_mist;
+    target.windshield_imperfections = source.windshield_imperfections;
     target.detailed_trees = source.detailed_trees;
+    target.fallen_leaves = source.fallen_leaves;
     target.sun_glow = source.sun_glow;
     target.enhanced_sky = source.enhanced_sky;
     target.road_snow = source.road_snow.clone();

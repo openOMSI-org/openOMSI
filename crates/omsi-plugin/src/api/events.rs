@@ -411,6 +411,23 @@ pub static EVENTS: &[EventDef] = &[
         NEW,
         "The player clicked the `[mouseevent]` of a mesh of an object this script drives.",
     ),
+    ev(
+        "speed_camera",
+        &[
+            "id",
+            "kind",
+            "label",
+            "is_player",
+            "vehicle_id",
+            "speed_kmh",
+            "limit_kmh",
+            "x",
+            "y",
+            "z",
+        ],
+        NEW,
+        "A speed camera flashed the player's bus or an AI vehicle.",
+    ),
 ];
 
 /// The event of this name.

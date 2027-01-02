@@ -132,6 +132,13 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
                 .map(|(i, p)| (tr(p.0), format!("preset {i}")))
                 .collect()
         }
+        id if id.starts_with("level ") => {
+            let file = settings_file();
+            let level = level_of(&file, &id["level ".len()..])?;
+            current = level.at(&file);
+            let steps = level.steps.iter().enumerate();
+            steps.map(|(i, s)| (tr(s.0), format!("{id} {i}"))).collect()
+        }
         "autosetup" => auto_setup::LOOKS
             .iter()
             .map(|(look, name)| (tr(*name), format!("autosetup {look}")))
@@ -157,6 +164,17 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
                     format!("{} {n}", tr(what)),
                     format!("pick driver_character {id}"),
                 ));
+            }
+            if let Some(w) = app.world.as_deref() {
+                for h in crate::driver::character::list_humans(&w.map_dir, &w.root) {
+                    if h.path.eq_ignore_ascii_case(own) {
+                        current = Some(v.len());
+                    }
+                    v.push((
+                        format!("{} ({})", h.label, h.group),
+                        format!("pick driver_character {}", h.path),
+                    ));
+                }
             }
             v
         }
@@ -338,6 +356,21 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     5.0,
                 ));
             }
+        }
+        "level" => {
+            let Some((id, step)) = arg.trim().split_once(' ') else {
+                return;
+            };
+            begin_graphics_change(app);
+            store_with(app, |v| {
+                let level = level_of(v, id);
+                let step = level.and_then(|l| l.steps.into_iter().nth(step.parse().ok()?));
+                if let Some((_, serde_json::Value::Object(values))) = step {
+                    for (k, x) in values {
+                        v[k] = x;
+                    }
+                }
+            });
         }
         "autosetup" => {
             let computer = auto_setup::computer().unwrap_or_default();
@@ -656,7 +689,7 @@ pub(crate) fn open_character(app: &mut App) {
 pub(super) fn character_row(app: &App) -> (String, String) {
     let label = crate::character::name(&app.settings.driver_character)
         .unwrap_or_else(|| omsi_ui::tr("The map's driver").into_owned());
-    let desc = "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)";
+    let desc = "Who you are at the wheel and on foot, for the other players too. The high quality people are downloaded once (about 250 MB)";
     let row = row("Driver's character", 'o', &label, desc, None);
     (row, "sel driver_character".into())
 }
@@ -710,6 +743,22 @@ pub(super) fn preset_row(
     )
     .into_owned();
     Some((row(name, 'o', &label, desc, None), "preset".to_string()))
+}
+
+fn level_of(file: &serde_json::Value, id: &str) -> Option<omsi_launcher_lib::GraphicsLevel> {
+    let mode = value_text(&file["graphics"]);
+    let levels = omsi_launcher_lib::graphics_levels(&mode);
+    levels.into_iter().find(|l| l.id == id)
+}
+
+/// A level of the short Graphics page (`graphics_levels`, as the launcher's).
+pub(super) fn level_row(
+    level: &omsi_launcher_lib::GraphicsLevel,
+    file: &serde_json::Value,
+) -> (String, String) {
+    let name = level.at(file).map_or("Custom", |i| level.steps[i].0);
+    let text = row(level.label, 'o', &omsi_ui::tr(name), level.help, None);
+    (text, format!("level {}", level.id))
 }
 
 pub(crate) fn saved_settings() -> Option<serde_json::Value> {
@@ -881,6 +930,7 @@ pub(super) fn sync_live(app: &mut App) {
         w.settings.set_sound_scenery(s.vol_scenery);
         // The world reads these atomically during drawing, no map or bus reload required.
         w.settings.set_mirror_size(s.mirror_size);
+        w.settings.set_fallen_leaves(s.fallen_leaves);
         w.settings
             .set_rain_quality(crate::rain::quality_of(&s.rain_quality));
     }

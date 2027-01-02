@@ -15,8 +15,8 @@ pub enum SceneryChange {
     Add(SceneryObject),
     /// The objects of a tile go.
     DropTile((i32, i32)),
-    /// A particle emitter reads the variables of objects of this map id.
-    Watch(i64),
+    /// The particle emitters of objects of this map id read these variables.
+    Watch(i64, Vec<String>),
     /// A placed traffic light lamp's script (its key given by [`SceneryInbox::next_key`]).
     Lamp(super::LampScript),
 }
@@ -123,7 +123,7 @@ impl SceneryState {
                     self.drop_tile(key, |_, _| {});
                     self.lamps.drop_tile(key);
                 }
-                SceneryChange::Watch(id) => self.watch(id),
+                SceneryChange::Watch(id, names) => self.watch(id, names),
                 SceneryChange::Lamp(lamp) => self.lamps.push(lamp),
             }
         }

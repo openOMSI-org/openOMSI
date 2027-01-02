@@ -13,6 +13,9 @@ pub struct Model {
     pub name: String,
     pub electric: bool,
     pub articulated: bool,
+    /// Who made it and their web page, for a member who has not installed it.
+    pub maker: String,
+    pub link: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]

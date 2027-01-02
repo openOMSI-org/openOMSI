@@ -745,6 +745,7 @@ struct PhoneMore: View {
         let n = switch p {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
         case .friends: store.friends?.list?.asks.count ?? 0
+        case .companies: store.companyNotices.count
         case .troubleshoot: store.problems.count
         default: 0
         }

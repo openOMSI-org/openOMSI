@@ -8,11 +8,31 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Short graphics settings**: *Graphics*, in the launcher and in the game, now shows one page with the quality, the
+  screen and one level (Off to Very high) for the shadows, the lighting, the textures, the trees, the scenery and
+  the mirrors, and every option there says in plain words what it does. Every single setting is still there under
+  *Advanced graphics*, and your settings stay as they are.
+- **Fallen leaves in autumn**: leaves lie under the trees and gather along the kerbs. *Fallen leaves* in the graphics
+  settings turns them off; on phones they are off at first.
+- **A setting for the fireworks**: *Options → Weather & effects → Fireworks* chooses between *Automatic*, *All*,
+  *Fewer sparks* and *Off* for the rockets of New Year's Eve and a map's other festive nights. The fireworks of a
+  whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
+  of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
+  and flames are left alone.
+- **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
+  and the road no longer works through headlights that point away from it. The picture stays the same.
+- **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
+  bus never mists over inside, whatever the weather and however full the bus is. It is on by default, as before.
+- **Snow settles little by little**: in natural weather the first flakes turned the whole map white at once. Now the
+  ground whitens as the snow gets deeper, and the last of it fades away in half a minute instead of at once. The same
+  goes for a weather that changes over minutes. In the Vanilla graphics the snowy textures still come in one go, but only once enough snow lies.
 - **Why does my game not work?** *Help → Troubleshooting* now starts with your last game: it says in plain words
   when the graphics card ran out of memory, the graphics driver stopped, a plugin held the game up, the RAM was
   nearly full or parts of the map are not installed. A button changes the setting that helps, and *Copy report*
   gives you a short summary for Discord or GitHub. When no answer helps, *Report on GitHub* opens an issue with
   the report and the end of the log already in it. The message after a crash leads there too.
+- **Wet roads at night no longer look like ice** (Enhanced): the lamps shine in the road's hollows and wheel
+  tracks instead of over the whole road, the wet asphalt between is dark, and a damp road darkens before it shines.
 - **The police come with blue lights and a siren**: the car you call after an accident flashes blue on its way and
   at the scene, by day and at night, and sounds a two-tone horn until it is there. A police car from a mod that has
   its own blue lights or siren uses those. In a shared session the other players see and hear it too.
@@ -749,6 +769,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   once. On the same laptop the map was ready after 22 seconds instead of 36.
 - **Windows: less graphics memory** with DirectX 12: about 115 MB less in Berlin-Spandau.
 - **No hitch at the first cyclist**: the bicycle is loaded at the start with the other traffic.
+- **A shorter first start after an installation or an update**: the processor's cores no longer wait for each other
+  over the same shader. Seen on a fast PC in Enhanced: 16 seconds instead of 30 with DirectX 12, 13 instead of 17
+  with Vulkan. Macs gain as well.
 - **Android, Windows and Linux: less memory after many updates**: the compiled shaders of old versions are
   dropped. A phone that had kept 228 MB of them shows its first picture 8 seconds sooner without them.
 - **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
@@ -1067,8 +1090,33 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
+  go or let your bus by.
+- **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after
+  eight seconds.
+- **The AI traffic sees walls and buildings with *Collisions with objects* off**: it drove and backed up into them.
+- **Cars no longer stand nose to nose where a road narrows**: where a planter or an island leaves room for one car
+  only, two AI cars drove in from both sides and blocked the road. The one that comes second now waits before it.
+- **Fireworks in the sky**: on New Year's Eve and the other days a map's fireworks go off, the rockets and their
+  coloured bursts are drawn. They were only heard.
+- **Cars let the other players' buses out too**: in a shared session a car now stops for another player's bus that
+  indicates to leave its stop, as it does for yours.
+- **No short freeze when the game sets the ticket machine on a bus you took later**: on a bus from the depot or a
+  company, one you changed to or took over during the game, the picture stood still for about a fifth of a second
+  each time the game typed the line and destination, at the start and at every terminus. It no longer does.
+- **Oncoming headlights no longer black out the road**: at night in Enhanced, a car coming towards you made the
+  whole picture several times darker, and the road your own headlights lit was gone until it had passed. The
+  picture now darkens only a little.
+- **Low beams light the road in Vanilla+**: they reached some 15 m, and only the full beam was of any use. They now
+  reach about twice as far, also in rain and fog. Vanilla keeps OMSI 2's low beam.
+- **Headlights and street lamps light the snow in Vanilla+**: a snow-covered road stayed dark in front of the bus.
+- **Online: the traffic has its lights on at night on a dedicated server**: its cars and buses drove dark.
+- **Phone: the Headlights button is lit with the low beam on**, and the High beam button shows whether it is on.
 - **The launcher's map waits for the trip you chose**: while the route of another trip was read, the map still showed
   the old one, with the new trip's stops and times on it. It now says that it is reading.
+- **The game starts again by itself after the graphics driver gave up**, as it was meant to: when the driver
+  reset the card in the middle of a frame, the game often crashed instead, before the drive was saved
+  ("Error in Device::poll: Validation Error").
 - **Android: an app that closes each time it opens can recover**: when the phone's graphics driver closes it twice while
   the 3D picture of the bus is prepared, that picture is drawn with OpenGL, and left out if it happens again. Your
   graphics settings stay as they are; choosing another *Graphics API* or a new version tries again, and the launcher
@@ -1104,6 +1152,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   them came fast.
 - **AI cars keep their speed over a short piece of road without a speed limit** between two pieces of a fast road,
   where they used to brake to 50 km/h. A lay-by or service road beside it keeps the 50 km/h.
+- **AI cars use the roads that leave the map**: where there was another way they never took a road that ends within
+  500 m, so a motorway near the map's edge was empty past its last junction. Cars still keep away from a road
+  whose end you can see, and from dead ends inside the map.
+- **AI cars seldom turn back at a roundabout**, where many went round and back the way they came.
+- **AI cars with a green light get into a stream without a light beside them**: they waited longer than the green
+  lasts.
 - **OpenGL on Windows: the game no longer closes while it starts** on computers where preparing the graphics takes
   more than half a minute.
 - **The map no longer vanishes when it begins to snow**: when the season's textures changed during a drive, every
@@ -1158,6 +1212,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **AI cars brake hard less often**: where the loaded part of the road ends they no longer move over into a
   turning lane at the last moment, and a car behind another that joins from the side follows it instead of
   braking for the junction again and again.
+- **A dedicated server needs less memory as its players drive on**: with every new piece of the map it read all
+  the others again and laid out their roads and obstacles anew beside the old ones, which ran servers with little
+  memory out of it. New pieces are now added to what is there, a few at a time, so a big town's roads and stops
+  are ready much sooner around the players too.
+- **A dedicated server lets go of the bus files it has sent**: up to 512 MB of them stayed in its memory until
+  it was stopped, long after the players had them. As in a game that hosts, they now go after two minutes.
 - **Safer updates**: a dedicated server's `update` takes only a package the release's signed manifest lists, and
   the game never goes back by itself to a release from before the signed ones (0.3.60).
 - **The panel of `openomsi-server-launcher --web` opens only with the whole address it prints**, which now holds a

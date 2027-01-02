@@ -6,12 +6,12 @@ its default is listed in [Launcher and settings](LAUNCHER.md#graphics-settings).
 
 ## Graphics modes
 
-Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settings.cfg`).
+Choose the mode in **Settings → Graphics → Graphics style** (`graphics` in `settings.cfg`).
 
 | Mode | What it draws |
 | --- | --- |
 | **Vanilla** (`vanilla`) | as OMSI 2 draws it by default, with a finer sky: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
-| **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
+| **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras, and a low beam that reaches about twice as far as OMSI 2's |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
 
@@ -24,7 +24,7 @@ OMSI 2 (white in the sun, pink at sunset, frayed edges) and add stars on clear n
 Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
 round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
 or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
-**Settings → Graphics → Sun glow** (`sun_glow`) turns it off.
+**Settings → Graphics → Advanced graphics → Sun glow** (`sun_glow`) turns it off.
 
 **Enhanced sky** (`enhanced_sky`, Vanilla+ only, off by default, from the next start) draws the
 sky, the moving clouds and the sunlight of Enhanced over the Vanilla+ picture. The world keeps its
@@ -142,6 +142,23 @@ is shown; anything else reads *Custom*.
 
 The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
 with them off, the others with them on.
+
+### Levels
+
+The *Graphics* page of the launcher and the game is short. Below the preset and the screen it has one
+level for each thing you see. A level sets several of the single options at once, and shows *Custom*
+when those options fit none of its steps. A step with a costly option in it is marked **Heavy** in the
+launcher. Part of *Scenery detail* (`object_complexity`) changes at the next start of the game. All
+the single options are under **Advanced graphics**.
+
+| Level | Steps | Sets |
+|---|---|---|
+| Sun shadows | Off, Low, Medium, High, Very high | `shadows`, `shadow_size`, `shadow_distance` |
+| Lighting (Enhanced) | Low, Medium, High, Very high | `light_shadows`, `street_light`, `cloud_shadows`, `light_glow` |
+| Textures | Low, Medium, High | `anisotropy`, `detail_textures` |
+| Trees | Low, High | `detailed_trees`, `windy_trees` |
+| Scenery detail | Low, Medium, High, Very high | `min_obj_size`, `max_obj_dist`, `object_complexity` |
+| Mirrors | Off, Low, Medium, High, Very high (Enhanced) | `mirror_size`, `mirror_refresh`, `mirror_quality` |
 
 **Set up my game** (Settings, Home and, in the game, Options → Graphics) chooses everything for you.
 It measures the computer for about a second, asks what matters most (*Beautiful*, *Balanced* or
@@ -276,11 +293,25 @@ From inside the bus they are seen through the windows, dimmed by the glass and t
 Dry and snowy roads and the mirrors draw none. On OpenGL the puddles show the sky only. Enhanced
 also shades shallow rain ripples.
 
+In Enhanced a wet road does not shine all over under the lamps. The film of water closes in the
+road's hollows and wheel tracks, where a lamp lies as a soft streak; the asphalt between stays
+dark. A damp road darkens before it starts to shine.
+
 ### Vehicle smoke
 
 **Vehicle smoke** (`vehicle_smoke`): *All vehicles*, *Player only* (your bus and its sections) or
 *Off*. It hides the vehicles' non-glowing smoke particles only. Scenery smoke, glowing effects
 and spray keep their own settings. It works at once.
+
+### Fireworks
+
+**Fireworks** (`fireworks`): *Automatic*, *All*, *Fewer sparks* or *Off*. It is about the rockets of a
+map's festive nights only: an object counts as fireworks when one of its glowing particle
+emitters sets a burst off from the particles of another. Chimneys, fountains and flames are left
+alone, and the bangs are heard in every case. All the fireworks of a map share a ceiling on the
+particles in the air, 30 000 with *All* and 8 000 with *Fewer sparks*; as the sky fills, the far bursts
+get thinner first. *Automatic* is *All* in Enhanced on a computer and *Fewer sparks* otherwise. *Off*
+updates and draws none of them. It works at once.
 
 ### Snow
 
@@ -347,10 +378,10 @@ picture is drawn without it.
 DLSS is offered only when NVIDIA's DLLs are beside `openomsi.exe`. They are not part of the
 openOMSI download. On Windows with an RTX card:
 
-1. Open **Settings → Graphics**. Under **NVIDIA DLSS runtime (optional)**, read NVIDIA's licences
-   (the buttons open them).
+1. Open **Settings → Graphics**. **NVIDIA DLSS runtime (optional)** stands under *Upscaling*; press
+   **Install NVIDIA DLSS** and read NVIDIA's licences (the buttons open them).
 2. Tick the box to accept NVIDIA's Streamline and RTX/NGX terms.
-3. Press **Install NVIDIA DLSS**.
+3. Press **Install NVIDIA DLSS** below it.
 
 The launcher downloads NVIDIA's official Streamline SDK 2.14.1 from NVIDIA's GitHub release,
 checks its SHA-256 and each DLL's NVIDIA signature, and installs only `sl.interposer.dll`,
@@ -420,8 +451,8 @@ It is switched in the game's menu without a restart.
 
 ## Graphics API
 
-**Settings → Graphics → Graphics API** (`graphics_api`, not on a Mac) names the interface the
-game asks for first. The others follow, so a machine without it still starts.
+**Settings → Graphics → Advanced graphics → Graphics API** (`graphics_api`, not on a Mac) names the
+interface the game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
 | --- | --- |

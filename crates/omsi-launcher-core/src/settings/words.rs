@@ -88,6 +88,16 @@ pub fn triple_layout(x: &str) -> &'static str {
     }
 }
 
+/// The fireworks of a map: `auto` follows the graphics style.
+pub fn fireworks(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "all" => "all",
+        "fewer" => "fewer",
+        "off" | "none" => "off",
+        _ => "auto",
+    }
+}
+
 /// Normalize vehicle smoke visibility for the game, launcher and saved profiles.
 pub fn vehicle_smoke(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
@@ -256,14 +266,11 @@ pub(super) fn units(v: &str) -> &'static str {
     }
 }
 
-/// The player's driver character as it is spelled (`Male_Adult_03`); the game knows which
-/// there are.
-pub(super) fn character(x: &str) -> &str {
+/// The player's driver character: an avatar id (`Male_Adult_03`) or a safe relative `.hum` path.
+pub(super) fn character(x: &str) -> String {
     let x = x.trim();
-    let name = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    if x.len() <= 40 && x.chars().all(name) {
-        x
-    } else {
-        ""
+    if x.len() <= 40 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return x.to_string();
     }
+    omsi_net::human_path(x).unwrap_or_default()
 }

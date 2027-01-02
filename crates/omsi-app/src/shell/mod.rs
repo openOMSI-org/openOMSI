@@ -677,7 +677,7 @@ impl Shell {
             &d.layers,
             &draws,
         );
-        Some(read_back(r, enc, &tex, w, h))
+        read_back(r, enc, &tex, w, h)
     }
 }
 
@@ -702,7 +702,7 @@ pub(crate) fn read_back(
     tex: &wgpu::Texture,
     w: u32,
     h: u32,
-) -> Vec<u8> {
+) -> Option<Vec<u8>> {
     let stride = (w * 4).div_ceil(256) * 256;
     let buf = r.device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
@@ -728,12 +728,12 @@ pub(crate) fn read_back(
     );
     r.queue.submit([enc.finish()]);
     buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    omsi_render::wait_gpu(&r.device, None).ok();
-    let data = buf.slice(..).get_mapped_range();
+    omsi_render::wait_gpu(&r.device, None).ok()?;
+    let data = omsi_render::mapped(buf.slice(..))?;
     let mut out = vec![0u8; (w * h * 4) as usize];
     for y in 0..h as usize {
         let row = &data[y * stride as usize..y * stride as usize + w as usize * 4];
         out[y * w as usize * 4..(y + 1) * w as usize * 4].copy_from_slice(row);
     }
-    out
+    Some(out)
 }

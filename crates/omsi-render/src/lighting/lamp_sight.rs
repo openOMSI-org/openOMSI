@@ -137,15 +137,14 @@ impl LampSight {
         }
         match self.state.swap(0, Ordering::Relaxed) {
             1 => {
-                {
-                    let bytes = self.readback.slice(..).get_mapped_range();
+                if let Some(bytes) = crate::mapped(self.readback.slice(..)) {
                     self.seen = lamps
                         .iter()
                         .enumerate()
                         .map(|(i, p)| (*p, bytes[i * 4] as f32 / 255.0))
                         .collect();
                 }
-                self.readback.unmap();
+                crate::unmap(&self.readback);
                 self.waiting = None;
                 self.frames_waiting = 0;
             }
@@ -255,9 +254,9 @@ pub(crate) fn brightest_glare(
     forward: Vec3,
     view_proj: Mat4,
 ) -> Vec<DVec3> {
-    let mut sources: Vec<(DVec3, f32)> = glare_sources(lights, ro, cam_rel, forward)
+    let mut sources: Vec<(DVec3, f32, f32)> = glare_sources(lights, ro, cam_rel, forward)
         .into_iter()
-        .filter(|(at, _)| {
+        .filter(|(at, ..)| {
             let clip = view_proj * (*at - ro).as_vec3().extend(1.0);
             clip.w > 0.0 && clip.x.abs() <= clip.w && clip.y.abs() <= clip.w
         })

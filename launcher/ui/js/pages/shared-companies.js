@@ -4,22 +4,24 @@
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { S, toast, useStore } from '../store.js';
 import { t } from '../i18n.js';
-import { call } from '../api.js';
+import { call, onPhone } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Dialog, Empty, Field, Input, Notice, Select, Spinner, Tabs, Tag, Toggle, useConfirm } from '../ui.js';
 import { mapName } from '../data.js';
 import { cash, countIn, currencyNames } from './career.js';
 import { OfficePage, TABS } from './career-office.js';
 import { Board } from './shared-board.js';
+import { News, Notices, seen } from './shared-news.js';
+import { Report } from './shared-report.js';
+import { Logbook } from './shared-logbook.js';
+import { Profile } from './shared-profile.js';
+import { Results } from './shared-results.js';
 import { roleChoices, newCode, officeOpen, orderOf, roleMay, outWith } from '../shared-company-model.js';
 
 const ROLES = { director: 'Director', dispatcher: 'Planner', workshop: 'Mechanic', driver: 'Driver', trainee: 'Trainee' };
 const EVERY_MS = 15000;
 const failed = (e) => toast(t(e.message), 'error');
 const copy = (text) => navigator.clipboard.writeText(text).then(() => toast(t('Copied'), 'ok'), failed);
-
-/** An e-mail to the project, which the player reads and sends. */
-const Report = ({ told, name, member }) => html`<${Button} small kind="ghost" icon="alert" title="Report this name" onClick=${() => call('report_name', { company: told.id, name, member: member || '' }).then(() => toast(t('Your mail program opens. Read the message, complete it and send it.')), failed)} />`;
 
 /** A few fields to fill in; `onSave` closes the dialog by succeeding. */
 function Ask({ title, note, fields, yes, onSave, onClose }) {
@@ -85,14 +87,16 @@ function Detail({ told, act, onTold }) {
   const [tab, setTab] = useState('board');
   const c = told.company;
   const role = c.members.find((m) => m.id === told.me)?.role;
-  const desk = { shared: true, record: (bus) => c.records?.[bus] || {}, out: (bus) => c.members.find((m) => m.id === outWith(c.board, bus)?.member)?.name, may: (op) => roleMay(role, op), act: (op, args) => act(orderOf(op, args)) };
+  const desk = { shared: true, record: (bus) => c.records?.[bus] || {}, out: (bus) => c.members.find((m) => m.id === outWith(c.board, bus)?.member)?.name, may: (op) => roleMay(role, op), log: (b) => html`<${Logbook} told=${told} act=${act} bus=${b.id} name=${b.model.name} />`, act: (op, args) => act(orderOf(op, args)) };
   countIn(told.prices);
   const view = { prices: told.prices, career: { firm: c.firm, money: c.money, ledger: c.ledger, date: told.today, map: '', chapter: 6 } };
   return html`<div class="stack career shared-office">
-    <div class="row wrap"><h2 class="grow ellipsis" style="margin:0">${c.name}</h2>${c.members.length > 1 && html`<${Report} told=${told} name=${c.name} />`}<span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></div>
+    <${Profile} told=${told} act=${act} role=${role}><span class="muted">${t('Money')}</span><b class="num">${cash(c.money)}</b></${Profile}>
     ${!officeOpen(c, told.today) && roleMay(role, 'plan') && html`<${OpenOffice} told=${told} onTold=${onTold} />`}
-    <${Tabs} value=${tab} options=${[['board', 'Board'], ['members', 'Members'], ...TABS]} onChange=${setTab} />
+    <${Tabs} value=${tab} options=${[['board', 'Board'], ['news', 'News'], ['results', 'Results'], ['members', 'Members'], ...TABS]} onChange=${setTab} />
     ${tab === 'board' ? html`<${Board} told=${told} act=${act} onTold=${onTold} role=${role} />`
+      : tab === 'news' ? html`<${News} told=${told} act=${act} role=${role} roles=${ROLES} />`
+      : tab === 'results' ? html`<${Results} told=${told} act=${act} role=${role} />`
       : tab === 'members' ? html`<${Members} told=${told} act=${act} />`
       : html`<${OfficePage} tab=${tab} view=${view} desk=${desk} />`}
   </div>`;
@@ -105,6 +109,10 @@ function Members({ told, act }) {
   const boss = mine === 'director';
   const sure = async (title, text, yes, order) => (await ask({ title, text, yes, danger: true })) && act(order);
   const invitation = c.invitation ? `${told.id}-${c.invitation}` : c.open ? told.id : '';
+  const exportIt = async () => {
+    const folder = await call('pick_folder', { title: t('Choose where to save the company') }).catch(() => null);
+    if (folder) call('shared_company_save', { id: told.id, folder }).then((file) => toast(t('Saved as {file}', { file }), 'ok'), failed);
+  };
   return html`<div class="stack">
     <${Card} title="Members" hint=${String(c.members.length)}><div class="list" style="margin:0 -8px">
       ${c.members.map((m) => html`<${Person} key=${m.id} p=${m} told=${told}>
@@ -128,7 +136,7 @@ function Members({ told, act }) {
       </div>
       <${Toggle} checked=${c.open} label="Anybody can ask to join" help="A director or a planner answers each request." onChange=${(open) => act({ do: 'open', open })} />
     </div></${Card}>`}
-    <div class="row"><div class="grow"></div>
+    <div class="row wrap">${boss && !onPhone && html`<${Button} icon="download" label="Export the company..." onClick=${exportIt} />`}<div class="grow"></div>
       <${Button} kind="danger" label="Leave the company" onClick=${() => sure('Leave the company?', c.members.length > 1 ? 'You need a new invitation to come back.' : 'You are the last member: the company is deleted.', 'Leave', { do: 'leave' })} /></div>
     ${confirm}
   </div>`;
@@ -196,12 +204,17 @@ export function SharedCompanies() {
     return () => clearInterval(every);
   }, [id]);
   if (!open) return null;
-  const pick = (c) => call('shared_company_look', { id: c.id }).then(show, (e) => (failed(e), setTold(null), look()));
+  const pick = (c) => call('shared_company_look', { id: c.id }).then((a) => (seen(c.id), show(a)), (e) => (failed(e), setTold(null), look()));
   const act = (order) => call('shared_company_do', { id, act: order }).then((a) => show(a).then(() => a), (e) => (failed(e), look(), undefined));
   const name = S.config?.profile || '';
+  const importIt = async () => {
+    const path = await call('pick_file', { title: t('Choose a company file') }).catch(() => null);
+    if (path) setDialog({ path });
+  };
   const you = { id: 'player', label: 'Your name', max: 32, value: name };
   return html`<div class="stack">
-    <${Card} class="shared-list" title="Companies with other players" actions=${html`<${Button} small label="Join a company" onClick=${() => setDialog('join')} /><${Button} small kind="primary" icon="plus" label="Found a company" onClick=${() => setDialog('found')} />`}>
+    <${Notices} onOpen=${(id) => pick({ id })} />
+    <${Card} class="shared-list" title="Companies with other players" actions=${html`${!onPhone && html`<${Button} small kind="ghost" icon="folder" label="Import..." onClick=${importIt} />`}<${Button} small label="Join a company" onClick=${() => setDialog('join')} /><${Button} small kind="primary" icon="plus" label="Found a company" onClick=${() => setDialog('found')} />`}>
       ${error ? html`<${Notice} kind="warn">${t(error)}</${Notice}>` : !player ? html`<${Spinner} />` : !player.companies.length
         ? html`<${Empty} icon="users" text="Run a company together. It is there when you are not, and nobody has to host." />`
         : html`<div class="list" style="margin:0 -8px">${player.companies.map((c) => html`<div class=${'list-item' + (c.id === id ? ' on' : '')} key=${c.id} role="button" tabindex="0" onClick=${() => pick(c)} onKeyDown=${(e) => e.key === 'Enter' && e.target === e.currentTarget && pick(c)}>
@@ -212,6 +225,7 @@ export function SharedCompanies() {
     ${told && html`<${Detail} key=${id} told=${told} act=${act} onTold=${setTold} />`}
     ${player && html`<${Devices} player=${player} run=${run} />`}
     ${dialog === 'found' && html`<${Ask} title="Found a company" yes="Create" fields=${[{ id: 'name', label: 'Company name', max: 48 }, { id: 'depot', label: 'Depot name', max: 48 }, { id: 'currency', label: 'Currency', value: 'EUR', options: currencyNames(currencies) }, you]} onSave=${(v) => call('shared_company_found', v).then(show)} onClose=${() => setDialog(null)} />`}
+    ${dialog?.path && html`<${Ask} title="Go on with a saved company" note="Its buses, lines and money come back in a new company. Its members are not in the file: invite them again." yes="Create" fields=${[you]} onSave=${(v) => call('shared_company_restore', { ...v, path: dialog.path }).then(show)} onClose=${() => setDialog(null)} />`}
     ${dialog === 'join' && html`<${Ask} title="Join a company" yes="Join" fields=${[{ id: 'invitation', label: 'Invitation', max: 120 }, you]} onSave=${(v) => call('shared_company_join', v).then(show)} onClose=${() => setDialog(null)} />`}
   </div>`;
 }

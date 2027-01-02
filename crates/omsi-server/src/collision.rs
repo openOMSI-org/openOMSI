@@ -9,9 +9,9 @@
 use crate::world::HostWorld;
 use glam::{DVec2, DVec3};
 use omsi_scenery::SceneryObject;
-use omsi_sim::collision::{CollisionWorld, Obb};
+use omsi_sim::collision::{CollisionWorld, MeshObstacle, Obb};
 use omsi_sim::traffic::{Lane, LaneKind};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 const ROAD_CELL: f64 = 64.0;
@@ -48,23 +48,20 @@ struct RoadPoints {
 }
 
 impl RoadPoints {
-    fn build(lanes: &[Lane]) -> Self {
-        let mut result = Self::default();
+    fn add(&mut self, lanes: &[Lane]) {
         for lane in lanes
             .iter()
             .filter(|lane| matches!(lane.kind, LaneKind::Street))
         {
             for &p in &lane.points {
                 if p.is_finite() {
-                    result
-                        .cells
+                    self.cells
                         .entry(Self::cell(p.truncate()))
                         .or_default()
                         .push(p);
                 }
             }
         }
-        result
     }
 
     fn cell(p: DVec2) -> (i32, i32) {
@@ -72,6 +69,11 @@ impl RoadPoints {
             (p.x / ROAD_CELL).floor() as i32,
             (p.y / ROAD_CELL).floor() as i32,
         )
+    }
+
+    /// Does a road run through a box large enough to span one?
+    fn run_through(&self, box_: &Obb) -> bool {
+        (box_.half.x > 1.5 || box_.half.y > 1.5) && self.crosses(box_)
     }
 
     fn crosses(&self, box_: &Obb) -> bool {
@@ -102,22 +104,33 @@ impl RoadPoints {
     }
 }
 
+/// What a tile puts in the collision world. Whether a road runs through a large box is only
+/// known with the lanes of the tiles around it, so that is asked anew as tiles come.
+#[derive(Default)]
+struct TileObstacles {
+    boxes: Vec<Obb>,
+    meshes: Vec<MeshObstacle>,
+    counts: CollisionCounts,
+}
+
+/// The obstacles of the tiles in the collision world, so that new tiles are added without
+/// reading the others again.
+#[derive(Default)]
+pub(crate) struct CollisionTiles {
+    tiles: BTreeMap<(i32, i32), TileObstacles>,
+    roads: RoadPoints,
+    meshes: crate::collision_mesh::MeshCache,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Exclusion {
     NotSolid,
     MissingBox,
     MeshRequired,
     UnsafeBox,
-    RoadThrough,
 }
 
-fn static_box(
-    def: &SceneryObject,
-    id: i64,
-    pos: DVec3,
-    heading: f64,
-    roads: &RoadPoints,
-) -> Result<Obb, Exclusion> {
+fn static_box(def: &SceneryObject, id: i64, pos: DVec3, heading: f64) -> Result<Obb, Exclusion> {
     if !(def.fixed || def.crash_mode_pole.is_some())
         || def.no_collision
         || def.surface
@@ -144,9 +157,6 @@ fn static_box(
         return Err(Exclusion::UnsafeBox);
     }
     let mut candidate = Obb::from_box(bb, pos, heading);
-    if (bb[0] > 3.0 || bb[1] > 3.0) && roads.crosses(&candidate) {
-        return Err(Exclusion::RoadThrough);
-    }
     candidate.id = id;
     candidate.pole = def.crash_mode_pole;
     Ok(candidate)
@@ -170,36 +180,45 @@ fn collision_position(
 }
 
 impl HostWorld {
-    /// Rebuild the complete active set of **box** obstacles and publish one
-    /// WorldData snapshot. An LRU eviction of the tile parser does not evict
-    /// live collision geometry. Call this after generating road lanes for the
-    /// same complete tile set; partial calls replace the previous collision set.
+    /// Publish the obstacles of these tiles in the place of those there were. An LRU eviction
+    /// of the tile parser does not evict live collision geometry. `lanes`: the roads of the
+    /// same tiles.
     pub fn install_static_box_collisions(
         &mut self,
         keys: &[(i32, i32)],
         lanes: &[Lane],
     ) -> CollisionCounts {
-        let mut stats = CollisionCounts::default();
-        let road_points = RoadPoints::build(lanes);
+        self.collision_tiles.tiles.clear();
+        self.collision_tiles.roads = RoadPoints::default();
+        self.add_static_box_collisions(keys, lanes)
+    }
+
+    /// Publish the obstacles of these tiles beside those there are. `lanes`: the roads of the
+    /// new tiles. The counts are the whole world's.
+    pub fn add_static_box_collisions(
+        &mut self,
+        keys: &[(i32, i32)],
+        lanes: &[Lane],
+    ) -> CollisionCounts {
         let root = self.data.snapshot().map.root.clone();
-        let mut collision = CollisionWorld::default();
-        let mut meshes = crate::collision_mesh::MeshCache::new();
+        let mut cache = std::mem::take(&mut self.collision_tiles);
+        cache.roads.add(lanes);
 
         for key in keys.iter().copied().collect::<BTreeSet<_>>() {
             let Some(tile) = self.load_tile(key) else {
                 continue;
             };
-            stats.loaded_tiles += 1;
+            let mut found = TileObstacles::default();
             for obj in &tile.objects {
                 if obj.parent_id.is_some() {
-                    stats.pending_attachments += 1;
+                    found.counts.pending_attachments += 1;
                     continue;
                 }
                 if obj.file.trim().is_empty() {
                     continue;
                 }
                 let Some(def) = self.scenery(&root, &obj.file) else {
-                    stats.missing_definitions += 1;
+                    found.counts.missing_definitions += 1;
                     continue;
                 };
                 let base = DVec2::new(
@@ -237,27 +256,49 @@ impl HostWorld {
                 // Tilted collision meshes must be transformed in full 3D:
                 // a yaw-only approximation would make a sloping bridge solid.
                 if obj.rot[1] != 0.0 || obj.rot[2] != 0.0 {
-                    stats.pending_tilted += 1;
+                    found.counts.pending_tilted += 1;
                     continue;
                 }
-                match static_box(&def, obj.id, pos, obj.rot[0], &road_points) {
-                    Ok(b) => collision.add(b),
+                match static_box(&def, obj.id, pos, obj.rot[0]) {
+                    Ok(b) => found.boxes.push(b),
                     Err(Exclusion::MeshRequired) => {
-                        if let Some(shape) = meshes.load(&def) {
+                        if let Some(shape) = cache.meshes.load(&def) {
                             if !shape.parts.is_empty() {
-                                collision.add_mesh(omsi_sim::collision::MeshObstacle::new(
-                                    shape, pos, obj.rot[0], obj.id,
-                                ));
+                                found
+                                    .meshes
+                                    .push(MeshObstacle::new(shape, pos, obj.rot[0], obj.id));
                             }
                         } else {
-                            stats.pending_meshes += 1;
+                            found.counts.pending_meshes += 1;
                         }
                     }
-                    Err(Exclusion::RoadThrough) => stats.avoided_road_walls += 1,
                     Err(Exclusion::NotSolid | Exclusion::MissingBox | Exclusion::UnsafeBox) => {}
                 }
             }
+            cache.tiles.insert(key, found);
         }
+
+        let mut stats = CollisionCounts::default();
+        let mut collision = CollisionWorld::default();
+        for tile in cache.tiles.values() {
+            stats.loaded_tiles += 1;
+            stats.pending_tilted += tile.counts.pending_tilted;
+            stats.pending_meshes += tile.counts.pending_meshes;
+            stats.pending_attachments += tile.counts.pending_attachments;
+            stats.missing_definitions += tile.counts.missing_definitions;
+            for b in &tile.boxes {
+                if cache.roads.run_through(b) {
+                    stats.avoided_road_walls += 1;
+                } else {
+                    collision.add(*b);
+                }
+            }
+            for m in &tile.meshes {
+                collision.add_mesh(m.clone());
+            }
+        }
+        cache.meshes.drop_unused();
+        self.collision_tiles = cache;
         stats.static_boxes = collision.boxes.len();
         stats.static_meshes = collision.meshes.len();
         self.data.update(|data| {
@@ -288,7 +329,6 @@ mod tests {
             45,
             DVec3::new(10.0, 20.0, 0.0),
             90.0,
-            &RoadPoints::default(),
         )
         .unwrap();
         assert_eq!(box_.id, 45);
@@ -300,19 +340,19 @@ mod tests {
         let mut def = box_def([1.0, 1.0, 0.2, 0.0, 0.0, 0.1]);
         let at = DVec3::ZERO;
         assert_eq!(
-            static_box(&def, 1, at, 0.0, &RoadPoints::default()).unwrap_err(),
+            static_box(&def, 1, at, 0.0).unwrap_err(),
             Exclusion::UnsafeBox
         );
         def.bounding_box = Some([2.0, 2.0, 2.0, 0.0, 0.0, 1.0]);
         def.collision_mesh = Some("bridge.o3d".into());
         assert_eq!(
-            static_box(&def, 1, at, 0.0, &RoadPoints::default()).unwrap_err(),
+            static_box(&def, 1, at, 0.0).unwrap_err(),
             Exclusion::MeshRequired
         );
         def.collision_mesh = None;
         def.fixed = false;
         assert_eq!(
-            static_box(&def, 1, at, 0.0, &RoadPoints::default()).unwrap_err(),
+            static_box(&def, 1, at, 0.0).unwrap_err(),
             Exclusion::NotSolid
         );
     }
@@ -343,12 +383,9 @@ mod tests {
             .insert((0, 0), vec![DVec3::new(10.0, 10.0, 1.0)]);
         let def = box_def([8.0, 8.0, 3.0, 0.0, 0.0, 1.5]);
         let pos = DVec3::new(10.0, 10.0, 0.0);
-        assert_eq!(
-            static_box(&def, 7, pos, 0.0, &roads).unwrap_err(),
-            Exclusion::RoadThrough
-        );
+        assert!(roads.run_through(&static_box(&def, 7, pos, 0.0).unwrap()));
         let high = DVec3::new(10.0, 10.0, 12.0);
-        assert!(static_box(&def, 7, high, 0.0, &roads).is_ok());
+        assert!(!roads.run_through(&static_box(&def, 7, high, 0.0).unwrap()));
     }
 
     #[test]
@@ -374,5 +411,87 @@ mod tests {
             }
             .incomplete()
         );
+    }
+
+    /// A town whose tiles come in one after the other (a server's players drive on) has the
+    /// same stops and obstacles as one read at once, and one shape for all houses alike.
+    #[test]
+    fn tiles_that_come_in_later_add_up_to_the_whole_map() {
+        let root = std::env::temp_dir().join(format!("omsi-tiles-add-{}", std::process::id()));
+        let map = root.join("Maps/Fixture");
+        std::fs::create_dir_all(&map).unwrap();
+        for dir in ["Splines", "Sceneryobjects/Town"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        let write = |file: &str, text: &str| std::fs::write(root.join(file), text).unwrap();
+        write(
+            "Maps/Fixture/global.cfg",
+            "[name]\nFixture\n[map]\n0\n0\ntile_0_0.map\n[map]\n1\n0\ntile_1_0.map\n",
+        );
+        let object = |file: &str, id: i64, x: f64| {
+            format!("[object]\n0\nSceneryobjects/Town/{file}.sco\n{id}\n{x}\n50\n0\n0\n0\n0\n0\n\n")
+        };
+        // (the hall at the edge of the first tile stands over the second one's road)
+        let road = "[spline]\n0\nSplines/road.sli\n101\n-1\n10\n0\n10\n0\n80\n0\n0\n0\n0\n0\n0\n";
+        let first =
+            object("house", 1, 100.0) + &object("hall", 2, 295.0) + &object("stop", 3, 90.0);
+        let second =
+            object("house", 11, 100.0) + &object("hall", 12, 200.0) + &object("stop", 13, 90.0);
+        write(
+            "Maps/Fixture/tile_0_0.map",
+            &format!("[version]\n10\n{first}"),
+        );
+        write(
+            "Maps/Fixture/tile_1_0.map",
+            &format!("[version]\n10\n{road}{second}"),
+        );
+        write("Splines/road.sli", "[length]\n80\n[path]\n0\n0\n0\n3\n0\n");
+        write(
+            "Sceneryobjects/Town/house.sco",
+            "[collision_mesh]\nhouse.x\n[fixed]\n",
+        );
+        write(
+            "Sceneryobjects/Town/hall.sco",
+            "[boundingbox]\n60\n60\n8\n0\n0\n4\n[fixed]\n",
+        );
+        write("Sceneryobjects/Town/stop.sco", "[busstop]\n");
+        write(
+            "Sceneryobjects/Town/house.x",
+            "xof 0302txt 0032\nMesh house {\n3;\n0.0;0.0;0.0;,\n4.0;5.0;0.0;,\n0.0;5.0;4.0;;\n1;\n3;0,1,2;;\n}\n",
+        );
+        let open = || HostWorld::open(&root, &map.join("global.cfg"), 19890530).unwrap();
+        let both = [(0, 0), (1, 0)];
+        let mut whole = open();
+        whole.install_stop_lists(&both);
+        let lanes = whole.network_for_tiles(&both).lanes;
+        assert!(!lanes.is_empty());
+        let counts = whole.install_static_box_collisions(&both, &lanes);
+
+        let mut grown = open();
+        for key in both {
+            grown.add_stop_lists(&[key]);
+            let lanes = grown.network_for_tiles(&[key]).lanes;
+            let so_far = grown.add_static_box_collisions(&[key], &lanes);
+            if key == both[0] {
+                assert_eq!((so_far.static_boxes, so_far.avoided_road_walls), (1, 0));
+            } else {
+                assert_eq!(so_far, counts);
+            }
+        }
+        assert_eq!((counts.static_boxes, counts.static_meshes), (1, 2));
+        assert_eq!(counts.avoided_road_walls, 1, "the hall over the road");
+        let (a, b) = (whole.data.snapshot(), grown.data.snapshot());
+        assert_eq!(a.lists.bus_stops.len(), 2);
+        assert_eq!(a.lists.bus_stops, b.lists.bus_stops);
+        assert_eq!(a.lists.waiting_places, b.lists.waiting_places);
+        let ids = |w: &CollisionWorld| {
+            let boxes: Vec<_> = w.boxes.iter().map(|o| (o.id, o.center)).collect();
+            let meshes: Vec<_> = w.meshes.iter().map(|m| (m.id, m.pos)).collect();
+            (boxes, meshes)
+        };
+        assert_eq!(ids(&a.lists.collision), ids(&b.lists.collision));
+        let meshes = &b.lists.collision.meshes;
+        assert!(Arc::ptr_eq(&meshes[0].shape, &meshes[1].shape));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

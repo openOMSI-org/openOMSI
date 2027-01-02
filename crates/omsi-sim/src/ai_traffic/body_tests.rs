@@ -532,6 +532,49 @@ fn a_car_brakes_before_a_wall_rather_than_into_it() {
     assert_eq!(t.scenery_through.len(), 1);
 }
 
+/// A car that found its way free does not look again until most of that is driven: whatever
+/// its speed and wherever the wall stands, it still sees it early enough to brake as usual,
+/// also a wall that comes with a new tile on a way it had found free.
+#[test]
+fn a_car_that_found_its_way_free_still_sees_the_next_wall_in_time() {
+    let f = Fixture::new();
+    let far = block(DVec2::new(0.0, 5000.0), DVec2::new(1.0, 1.0), 0.0);
+    for (k, speed) in [3.0f32, 8.0, 14.0, 20.0].into_iter().enumerate() {
+        for step in 0..8 {
+            let (at, late) = (110.0 + 3.0 * f64::from(step), step % 2 == 0);
+            let line = super::scenario_tests::street(DVec3::ZERO, 0.0, 600.0);
+            let mut net = Network {
+                lanes: vec![line],
+                ..Default::default()
+            };
+            net.link(1.5);
+            let mut t = traffic(&f, net);
+            let wall = block(DVec2::new(0.0, at), DVec2::new(3.0, 0.3), 0.0);
+            // (as many boxes before as after: another tile took the place of one)
+            with_scenery(&mut t, &[far, if late { far } else { wall }]);
+            let id = add_car(&mut t, &f, 0, 10.0, 0x31 + k as u64, Some(speed));
+            let (mut worst, mut emergencies, mut stood) = (0.0f64, 0, 0.0f32);
+            for n in 0..(40.0 / 0.02) as usize {
+                if late && n == 25 {
+                    with_scenery(&mut t, &[far, wall]);
+                }
+                t.advance(0.02, None);
+                worst = worst.max(depth_in(&t, id, &wall));
+                let c = car(&t, id);
+                emergencies += c.state.emergency_began as u32;
+                stood += if c.state.speed < 0.05 { 0.02 } else { 0.0 };
+                if stood > 2.0 {
+                    break;
+                }
+            }
+            let case = format!("{speed} m/s, the wall at {at} m (late: {late})");
+            assert_eq!(worst, 0.0, "{case}: {worst:.2} m into it");
+            assert!(stood > 2.0, "{case}: it did not stop");
+            assert_eq!(emergencies, 0, "{case}: an emergency");
+        }
+    }
+}
+
 /// A fence a map laid piece by piece across the way (13 pieces 2 m apart, #4035): the car
 /// stands `PATIENCE` seconds for the first and gives the whole run up with it, rather than
 /// standing as long again for every piece.

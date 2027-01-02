@@ -19,30 +19,39 @@ struct Packed {
     mode: [u16; 2],
 }
 
-/// (all six at once: `half` looks up the processor's instructions on every call)
-fn halves(v: [[f32; 2]; 3]) -> [[u16; 2]; 3] {
+const PACK_BLOCK: usize = 64;
+
+/// (in blocks: `half` converts a slice eight numbers at a time)
+fn pack_into(verts: &[Vertex], out: &mut Vec<Packed>) {
     use half::slice::HalfFloatSliceExt;
-    let mut out = [half::f16::ZERO; 6];
-    out.convert_from_f32_slice(
-        &bytemuck::cast::<_, [f32; 6]>(v).map(|x| x.clamp(-65504.0, 65504.0)),
-    );
-    bytemuck::cast(out.map(half::f16::to_bits))
+    let mut wide = [0f32; 6 * PACK_BLOCK];
+    let mut narrow = [half::f16::ZERO; 6 * PACK_BLOCK];
+    for block in verts.chunks(PACK_BLOCK) {
+        for (w, v) in wide.chunks_exact_mut(6).zip(block) {
+            let six = bytemuck::cast::<_, [f32; 6]>([v.ext, v.width, v.mode]);
+            w.copy_from_slice(&six.map(|x| x.clamp(-65504.0, 65504.0)));
+        }
+        let n = 6 * block.len();
+        narrow[..n].convert_from_f32_slice(&wide[..n]);
+        out.extend(
+            block
+                .iter()
+                .zip(narrow.chunks_exact(6))
+                .map(|(v, h)| Packed {
+                    pos: v.pos,
+                    ext: [h[0].to_bits(), h[1].to_bits()],
+                    width: [h[2].to_bits(), h[3].to_bits()],
+                    uv: v.uv,
+                    // (rounds as `round` does from 0 up, without a call into the C library)
+                    color: v.color.map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8),
+                    mode: [h[4].to_bits(), h[5].to_bits()],
+                }),
+        );
+    }
 }
 
 const VERTEX_USAGE: wgpu::BufferUsages =
     wgpu::BufferUsages::VERTEX.union(wgpu::BufferUsages::COPY_DST);
-
-fn pack(v: &Vertex) -> Packed {
-    let [ext, width, mode] = halves([v.ext, v.width, v.mode]);
-    Packed {
-        pos: v.pos,
-        ext,
-        width,
-        uv: v.uv,
-        color: v.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8),
-        mode,
-    }
-}
 
 /// The vertices with those met again shortly after told apart by an index only: a map's
 /// triangles share most of their corners.
@@ -50,11 +59,13 @@ fn weld(verts: &[Vertex]) -> (Vec<Packed>, Vec<u32>) {
     const SLOTS: usize = 1 << 14;
     let mut recent = vec![u32::MAX; SLOTS];
     let mut packed: Vec<Packed> = Vec::with_capacity(verts.len() / 2);
-    let index = verts
-        .iter()
-        .map(|v| {
-            let p = pack(v);
-            let hash = bytemuck::cast_ref::<_, [u32; 9]>(&p)
+    let mut index = Vec::with_capacity(verts.len());
+    let mut block = Vec::with_capacity(PACK_BLOCK);
+    for part in verts.chunks(PACK_BLOCK) {
+        block.clear();
+        pack_into(part, &mut block);
+        for p in &block {
+            let hash = bytemuck::cast_ref::<_, [u32; 9]>(p)
                 .iter()
                 .fold(0u64, |h, &w| {
                     (h.rotate_left(5) ^ w as u64).wrapping_mul(0x517c_c1b7_2722_0a95)
@@ -62,14 +73,14 @@ fn weld(verts: &[Vertex]) -> (Vec<Packed>, Vec<u32>) {
             let slot = &mut recent[(hash >> 50) as usize];
             let same = packed
                 .get(*slot as usize)
-                .is_some_and(|q| bytemuck::bytes_of(q) == bytemuck::bytes_of(&p));
+                .is_some_and(|q| bytemuck::bytes_of(q) == bytemuck::bytes_of(p));
             if !same {
                 *slot = packed.len() as u32;
-                packed.push(p);
+                packed.push(*p);
             }
-            *slot
-        })
-        .collect();
+            index.push(*slot);
+        }
+    }
     (packed, index)
 }
 
@@ -649,7 +660,7 @@ impl Gpu {
         verts: &[Vertex],
     ) {
         self.packed.clear();
-        self.packed.extend(verts.iter().map(pack));
+        pack_into(verts, &mut self.packed);
         let bytes = std::mem::size_of_val(self.packed.as_slice()) as u64;
         while self.buffers.len() <= id {
             self.buffers.push((None, 0));
@@ -862,8 +873,9 @@ impl Gpu {
     ) {
         let (w, h) = (size.0.max(1), size.1.max(1));
         // the layers' uniforms
-        let mut data = vec![0u8; (SLOT * MAX_LAYERS) as usize];
-        for (k, l) in layers.iter().take(MAX_LAYERS as usize).enumerate() {
+        let used = layers.len().clamp(1, MAX_LAYERS as usize);
+        let mut data = vec![0u8; SLOT as usize * used];
+        for (k, l) in layers.iter().take(used).enumerate() {
             let vp = if l.viewport[2] > 0.0 {
                 l.viewport
             } else {
@@ -879,11 +891,7 @@ impl Gpu {
             let at = k * SLOT as usize;
             data[at..at + std::mem::size_of::<Uniform>()].copy_from_slice(bytemuck::bytes_of(&u));
         }
-        queue.write_buffer(
-            &self.uniform,
-            0,
-            &data[..(SLOT as usize * layers.len().clamp(1, MAX_LAYERS as usize))],
-        );
+        queue.write_buffer(&self.uniform, 0, &data);
         if self.samples > 1
             && self
                 .msaa
@@ -1035,6 +1043,39 @@ impl Gpu {
 
 #[cfg(test)]
 mod tests {
+    fn pack(v: &crate::Vertex) -> super::Packed {
+        let mut out = Vec::new();
+        super::pack_into(std::slice::from_ref(v), &mut out);
+        out[0]
+    }
+
+    #[test]
+    fn a_list_is_packed_as_its_vertices_are_one_by_one() {
+        let n = super::PACK_BLOCK * 2 + 7;
+        let verts: Vec<_> = (0..n)
+            .map(|k| {
+                let x = k as f32;
+                crate::Vertex {
+                    pos: [x, -x, 0.5 * x],
+                    ext: [(x * 0.37).sin(), (x * 0.11).cos()],
+                    width: [x * 0.05, 70000.0 - x],
+                    uv: [x / n as f32, 1.0 - x / n as f32],
+                    color: [x / n as f32, 0.5, 1.5, -0.5],
+                    mode: [(k % 4) as f32, (k % 2) as f32],
+                }
+            })
+            .collect();
+        let mut all = Vec::new();
+        super::pack_into(&verts, &mut all);
+        assert_eq!(all.len(), n);
+        for (v, p) in verts.iter().zip(&all) {
+            assert_eq!(bytemuck::bytes_of(&pack(v)), bytemuck::bytes_of(p));
+        }
+        assert_eq!(all[0].color, [0, 128, 255, 0]);
+        let wide = half::f16::from_bits(all[0].width[1]).to_f32();
+        assert_eq!(wide, 65504.0);
+    }
+
     #[test]
     fn packed_vertices_keep_their_values_in_36_bytes() {
         let v = crate::Vertex {
@@ -1045,7 +1086,7 @@ mod tests {
             color: [0.2, 0.5, 1.0, 0.02],
             mode: [3.0, 1.0],
         };
-        let p = super::pack(&v);
+        let p = pack(&v);
         assert_eq!(std::mem::size_of::<super::Packed>(), 36);
         use super::Packed;
         use std::mem::offset_of;
@@ -1088,7 +1129,7 @@ mod tests {
         let (packed, index) = super::weld(&verts);
         assert_eq!(index.len(), verts.len());
         for (v, &i) in verts.iter().zip(&index) {
-            let (a, b) = (super::pack(v), packed[i as usize]);
+            let (a, b) = (pack(v), packed[i as usize]);
             assert_eq!(bytemuck::bytes_of(&a), bytemuck::bytes_of(&b));
         }
         assert!(packed.len() * 3 < verts.len(), "{}", packed.len());

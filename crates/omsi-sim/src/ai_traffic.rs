@@ -69,6 +69,8 @@ mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod motorway;
+#[cfg(test)]
+mod narrows_tests;
 pub mod obstacles;
 pub mod overtake;
 #[cfg(test)]
@@ -98,12 +100,16 @@ pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
+pub mod script_query;
 #[cfg(test)]
 pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
 mod signals;
+pub mod speed_cameras;
+#[cfg(test)]
+mod speed_cameras_tests;
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -125,7 +131,7 @@ use crate::vehicle::AiFrame;
 use crate::{VehicleInstance, VehicleType};
 use bus_service::{BusService, Phase};
 use glam::{DVec2, DVec3};
-use hashbrown::HashMap;
+use hashbrown::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -179,7 +185,7 @@ pub struct TrafficSim {
     /// Parked cars no lane has been found beside yet: the lane may come with a tile that is
     /// not loaded yet (a road spline often starts in the next tile). Most stand in car parks
     /// and stay here.
-    pub parked_waiting: Vec<DVec3>,
+    pub parked_waiting: Vec<(DVec3, f64)>,
     /// A car drives on through a parked car standing in the middle of its lane, as Omsi.exe's
     /// traffic does - only when asked (`--ai-drive-through-parked`, `server.cfg`'s
     /// `ai_drive_through_parked = 1`). By default it stops behind it and goes round it when it
@@ -270,6 +276,8 @@ pub struct TrafficSim {
     pub player_still: f32,
     /// The local bus is serving a stop, including a scheduled wait with the doors shut.
     pub player_at_stop: bool,
+    /// Seconds since it last was.
+    pub since_player_at_stop: f32,
     /// Time of day (seconds since midnight); light cycles and timetables run on it.
     pub day_time: f64,
     /// How fast the clock runs (the time speed): the timetable keeps to it.
@@ -399,6 +407,10 @@ pub struct TrafficSim {
     pub player_signal_age: f32,
     /// ... and for how long it has been indicating so (s).
     pub player_signalling: f32,
+    /// The same two times for each of `others`, by id.
+    pub others_signal: HashMap<u32, (f32, f32)>,
+    /// The buses people drive that indicate out of their stop, as of this tick (`letting_out`).
+    pub pulling_out: Vec<PlayerBox>,
     pub player_beam_on: f32,
     pub player_waved: f32,
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
@@ -472,6 +484,7 @@ pub struct TrafficSim {
     pub retired: Vec<u64>,
     pub accident: accident::Accidents,
     pub police: police::Police,
+    pub speed_cameras: speed_cameras::SpeedCameras,
     /// The cars that honked since the game last asked (`horn`): id and whether it is a heavy
     /// vehicle. The stock cars' sounds have nothing on `ev_AI_Horn`, so the game plays
     /// OMSI's own AI horn for them.

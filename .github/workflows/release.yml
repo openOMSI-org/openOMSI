@@ -1,10 +1,11 @@
 # Builds openOMSI for Windows and Linux (x64, ARM64), macOS (Apple silicon, Intel) and Android
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
-# (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
-# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main runs
-# the tests and builds Windows x64, or every platform when the last such build is six hours old
-# (scripts/release/full-build-due.sh). Nothing is published; a release of that commit publishes
-# those files instead of building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
+# (Actions -> Release -> Run workflow), keeps them in a draft, and publishes that as the beta
+# (pre-release) v<MAJOR.MINOR.PATCH> once a maintainer has approved it; promote.yml makes a tested
+# beta the stable release. A push to main runs the tests and builds Windows x64, or every platform
+# when the last such build is six hours old (scripts/release/full-build-due.sh). Nothing is
+# published; a release of that commit publishes those files instead of building them again
+# (scripts/release/find-build.sh). See docs/VERSIONING.md.
 # Pull requests run the tests on Linux and Windows and build Windows x64, without publishing. One
 # that changes dependencies, build scripts or code of one system also builds macOS (Apple silicon),
 # Linux x64 and Android; the label ci:all-platforms builds all seven (from the next push or re-run).
@@ -42,8 +43,8 @@ concurrency:
   # (a push waits for the one before it, or a busy day would never finish a complete build)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The builds (and the actions they use) only read the repository; `release` alone writes,
-# with its own permission below.
+# The builds (and the actions they use) only read the repository; `release` and `publish` alone
+# write, with their own permission below.
 permissions:
   contents: read
 
@@ -846,7 +847,7 @@ jobs:
           printf '302a300506032b6570032100%s' "$key" | xxd -r -p > "$RUNNER_TEMP/update-key.der"
           xxd -r -p "$m.sig" > "$RUNNER_TEMP/manifest.sig"
           openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$RUNNER_TEMP/update-key.der" -in "$m" -sigfile "$RUNNER_TEMP/manifest.sig"
-      - name: Publish v${{ needs.version.outputs.version }} (beta)
+      - name: Draft of v${{ needs.version.outputs.version }}
         env:
           ANDROID_HOTFIX_NOTES: ${{ inputs.android_hotfix_notes }}
         run: |
@@ -863,11 +864,11 @@ jobs:
             echo "::error::$GITHUB_SHA is older than $prev: only a newer commit of main is released"
             exit 1
           fi
-          if ! git tag "v$VERSION" "$GITHUB_SHA" 2>/dev/null && [ "$(git rev-parse "v$VERSION^{commit}")" != "$GITHUB_SHA" ]; then
+          tagged=$(git rev-parse -q --verify "refs/tags/v$VERSION^{commit}" || true)
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
             echo "::error::the tag v$VERSION already names another commit"
             exit 1
           fi
-          git push origin "v$VERSION"
           title="openOMSI $VERSION"
           if [ -n "$ANDROID_HOTFIX_NOTES" ]; then
             if [ "${VERSION##*.}" = 1 ]; then
@@ -888,7 +889,39 @@ jobs:
           files=$(ls *.zip *.apk *.dmg *.exe *-manifest.json *-manifest.json.sig 2>/dev/null || true)
           sha256sum $files > SHA256SUMS
           gh release create "v$VERSION" $files SHA256SUMS \
-            --verify-tag \
+            --draft \
+            --target "$GITHUB_SHA" \
             --prerelease \
-             --title "$title" \
+            --title "$title" \
             --notes-file ../notes.md
+          url=$(gh release view "v$VERSION" --json url --jq .url)
+          echo "Files to try, for maintainers only: [draft of $VERSION]($url). Approve the job \`publish\` to send them to everybody, or reject it: nothing is published then." >> "$GITHUB_STEP_SUMMARY"
+
+  # (the tag is made here and not with the draft: a rejected version must not use up its number)
+  publish:
+    needs: [version, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: publish-release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Publish v${{ needs.version.outputs.version }} (beta)
+        run: |
+          draft=$(gh release view "v$VERSION" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')
+          if [ "$draft" != "true $GITHUB_SHA" ]; then
+            echo "::error::the draft of v$VERSION is not the one this run made"
+            exit 1
+          fi
+          if ! git tag "v$VERSION" "$GITHUB_SHA" 2>/dev/null && [ "$(git rev-parse "v$VERSION^{commit}")" != "$GITHUB_SHA" ]; then
+            echo "::error::the tag v$VERSION already names another commit"
+            exit 1
+          fi
+          git push origin "v$VERSION"
+          gh release edit "v$VERSION" --verify-tag --draft=false

@@ -56,7 +56,7 @@
 .settings-pin:not(.on) { opacity: .5; }
 .settings-entry:hover .settings-pin, .settings-pin:focus-visible { opacity: 1; }
 .settings-result-path { color: var(--accent); font-size: 10px; margin-bottom: 8px; }
-.settings-info { font-size: 12px; color: var(--text-2); }
+.settings-info { position: sticky; top: 0; align-self: start; font-size: 12px; color: var(--text-2); }
 .settings-info-icon { display: grid; place-items: center; background: var(--surface-2); border: 0; border-radius: var(--radius); height: 120px; color: var(--accent); margin-bottom: 22px; }
 .settings-info-label { color: var(--accent); display: flex; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 10px; }
 .settings-info h3 { margin: 0 0 10px; color: var(--text); font-size: 13px; }
@@ -132,3 +132,12 @@
   .m-main .settings-heading-line { flex-wrap: wrap; }
   .m-main .settings-search { width: 100%; }
 }
+.settings-advanced { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.settings-preset { gap: 10px !important; }
+.settings-preset .segmented { flex-wrap: wrap; }
+.settings-options.simple .settings-help span { display: none; }
+.settings-options.simple .settings-help { background: none; }
+.settings-options.simple .settings-entry { padding-block: 9px; }
+.settings-options.simple .settings-entry.structural { padding-top: 18px; }
+@media (max-width: 600px) { .settings-advanced { flex-direction: column; align-items: stretch; } }
+.settings-entry:has(> .settings-entry-content:empty) { display: none; }

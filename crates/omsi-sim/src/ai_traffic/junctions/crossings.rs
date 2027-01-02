@@ -28,6 +28,8 @@ struct Approach<'a> {
     committed: bool,
     patience: f32,
     long_waiter: bool,
+    /// How long it has stood first at its line (s).
+    waited: f32,
     explain: bool,
 }
 
@@ -46,6 +48,8 @@ struct Meeting<'a> {
     equals: bool,
     signed: bool,
     waiting_inside: bool,
+    /// Inside, it brakes for this meeting place already and can still stop there.
+    still_waiting: bool,
     decided: bool,
     sign_hold: bool,
 }
@@ -185,6 +189,7 @@ impl TrafficSim {
         committed: bool,
         patience: f32,
         long_waiter: bool,
+        waited: f32,
         explain: bool,
         stop_at: Option<f32>,
     ) -> Weighing {
@@ -202,6 +207,7 @@ impl TrafficSim {
             committed,
             patience,
             long_waiter,
+            waited,
             explain,
         };
         let mut out = Weighing {
@@ -256,7 +262,7 @@ impl TrafficSim {
     fn can_make_gap(&self, ap: &Approach, mt: &Meeting, j: usize) -> bool {
         let o = &self.cars[j];
         let st = &ap.car.state;
-        if o.state.yield_time <= COURTESY_WAIT
+        if !courtesy::waits_long(o.state.yield_time, &self.net, mt.c, mt.m, mt.l)
             || !o.yielding
             || o.state.speed >= 0.3
             || o.light_hold
@@ -290,12 +296,13 @@ impl TrafficSim {
                         .all(|&p| self.net.lanes[p].traffic_light.is_none())
             })
         };
-        unsignalled(ap.jn)
-            && self
-                .junction_ahead(&self.way_lanes(&o.state, 100.0))
-                .is_some_and(|jn| {
-                    !jn.inside && jn.lanes.iter().any(|&(l, _)| l == mt.m) && unsignalled(&jn)
-                })
+        courtesy::weaves_at_light(&self.net, mt.c, mt.m, mt.l)
+            || unsignalled(ap.jn)
+                && self
+                    .junction_ahead(&self.way_lanes(&o.state, 100.0))
+                    .is_some_and(|jn| {
+                        !jn.inside && jn.lanes.iter().any(|&(l, _)| l == mt.m) && unsignalled(&jn)
+                    })
     }
 
     /// The meeting place `c` of junction lane `l`, which starts `dl` metres from the car's
@@ -353,6 +360,7 @@ impl TrafficSim {
             equals,
             signed,
             waiting_inside,
+            still_waiting,
             decided,
             // (judged alike claimed or not: a car too fast for its line but able to stop
             // before the meeting place claimed and gave up its claim by turns)
@@ -398,7 +406,7 @@ impl TrafficSim {
         // it has to (inside the junction every meeting place counts). Weighed
         // at the line, an entry waited for a gap of nine seconds on a ring that
         // never had one, and the queue behind it stood for minutes.
-        if !ap.jn.inside && mt.my_room > ENTRY_LOOKAHEAD {
+        if !ap.jn.inside && mt.my_room > ENTRY_LOOKAHEAD && !self.net.is_narrow(mt.l) {
             return None;
         }
         // A stalled car neither claims an imminent arrival nor accelerates
@@ -541,7 +549,8 @@ impl TrafficSim {
         // that queue letting him: both judge it by `lets_in` of the queue's car.
         // (between equals as well: the one who waits gave way by coming later)
         let ring_entry = self.net.lanes[l].ring != self.net.lanes[m].ring;
-        let other_lets_in = long_waiter_may_be_let_in(ap.long_waiter, ring_entry, ap.jn.inside)
+        let long_waiter = ap.long_waiter || courtesy::waits_long(ap.waited, &self.net, mt.c, l, m);
+        let other_lets_in = long_waiter_may_be_let_in(long_waiter, ring_entry, ap.jn.inside)
             && (mt.must_yield || mt.equals)
             && !o_prio
             && courtesy::offers_gap(
@@ -556,8 +565,8 @@ impl TrafficSim {
         }
         let waiter = (o.courtesy && claimed)
             || (o.yielding
-                && o.state.yield_time > COURTESY_WAIT
                 && !queued
+                && courtesy::waits_long(o.state.yield_time, &self.net, mt.c, m, l)
                 && o.wait_at.is_some_and(|w| w - o.state.front < 3.0));
         if waiter
             && courtesy::offers_gap(
@@ -698,7 +707,10 @@ impl TrafficSim {
             let theirs = dm + mt.c.other_at - mt.c.other_before - u.half_len;
             let ahead =
                 || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed), ap.spare());
-            if verdict == Verdict::Ruled && mt.c.joins && !u.prio && ahead() {
+            // (once inside too, by the same measure: it went in for that room, then braked in
+            // the junction for the same bus)
+            let on_its_way = verdict == Verdict::Hard && dm > 0.0 && ap.jn.inside;
+            if (verdict == Verdict::Ruled || on_its_way) && mt.c.joins && !u.prio && ahead() {
                 continue;
             }
             // (one on a long slip road went in before it looked at who comes along the road)
@@ -709,7 +721,17 @@ impl TrafficSim {
                 && t_j < f32::MAX
                 && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
                 && !ahead();
-            let verdict = if runs_in { Verdict::Hard } else { verdict };
+            // (it is braking for this one already, and can stop)
+            let waits_on = verdict == Verdict::Free
+                && mt.still_waiting
+                && mt.must_yield
+                && !ap.prio
+                && t_j < t_clear + 1.0;
+            let verdict = if runs_in || waits_on {
+                Verdict::Hard
+            } else {
+                verdict
+            };
             // (in the way, or only having the right of way)
             let by_rule = match verdict {
                 Verdict::Free => continue,
