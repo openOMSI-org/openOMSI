@@ -1212,7 +1212,8 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::PlaceMaker if verb == "depot" => {
             app.close_game_menu();
-            app.take_depot_bus(arg.trim());
+            let swap = app.menus.swap_pending;
+            app.take_depot_bus(arg.trim(), swap);
             None
         }
         ListKind::PlaceMaker => Some(ListKind::PlaceLivery(arg.to_string())),
