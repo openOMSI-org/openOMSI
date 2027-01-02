@@ -32,6 +32,8 @@ struct PassShaders {
     snow: &'static str,
     rain: &'static str,
     sky: &'static str,
+    /// The world's shading without the rain's and the snow's code (`dry::Look`).
+    dry: Option<super::dry::Look>,
 }
 
 pub(crate) struct Passes {
@@ -273,8 +275,9 @@ impl PassKit<'_> {
                 let samples = if film { 1 } else { msaa };
                 // (GL keeps one shader for every slot, see `plain_variants`)
                 let film = film && plain_variants();
-                self.scene
-                    .pipeline_at_for(device, f, fs.scene, samples, slot, surfaces, film)
+                let mut scene = self.scene.clone();
+                scene.dry = fs.dry.filter(|_| !film);
+                scene.pipeline_at_for(device, f, fs.scene, samples, slot, surfaces, film)
             }
             Want::Corona => {
                 self.coronas
@@ -303,6 +306,7 @@ impl PassKit<'_> {
                 snow: "fs_snow_enhanced",
                 rain: "fs_rain_enhanced",
                 sky: "fs_enhanced",
+                dry: None,
             },
             false,
             &mut jobs,
@@ -330,6 +334,7 @@ impl PassKit<'_> {
                 snow: "fs_snow",
                 rain: "fs_rain",
                 sky: self.plain_sky,
+                dry: None,
             },
             rt_gbuf(),
             &mut jobs,
@@ -355,6 +360,8 @@ impl PassKit<'_> {
         let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
         let whole = enhanced && !only_the_sky(options);
+        let dry_shading = super::dry::DryShading::new(self.scene, self.msaa, format, options);
+        let starts_dry = whole && options.starts_dry && options.in_window && dry_shading.is_some();
         let mut jobs: Vec<Job<Made>> = Vec::new();
         // (the Enhanced studio has no mirror, the only plain picture there)
         let plain = !(self.studio && whole);
@@ -369,6 +376,7 @@ impl PassKit<'_> {
                     snow: "fs_snow",
                     rain: "fs_rain",
                     sky: self.plain_sky,
+                    dry: None,
                 },
                 rt_gbuf(),
                 &mut jobs,
@@ -393,6 +401,7 @@ impl PassKit<'_> {
                     snow: "fs_snow_enhanced",
                     rain: "fs_rain_enhanced",
                     sky: "fs_enhanced",
+                    dry: starts_dry.then_some(super::dry::Look::Enhanced),
                 },
                 rt_gbuf(),
                 &mut jobs,
@@ -401,7 +410,11 @@ impl PassKit<'_> {
         let mut made = compile_all(self.device, jobs).into_iter();
         let pass = plain.then(|| take(&mut made, "fs_main", self.studio));
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = whole.then(|| take(&mut made, "fs_enhanced", self.studio));
+        let mut hdr_pass = whole.then(|| take(&mut made, "fs_enhanced", self.studio));
+        if let (true, Some(dry), Some(d)) = (starts_dry, &mut hdr_pass, &dry_shading) {
+            dry.weather = super::dry::Weather::Dry;
+            d.starts_with(dry);
+        }
         let pass = pass
             .or_else(|| hdr_pass.clone())
             .expect("a picture's pipelines");
@@ -413,7 +426,7 @@ impl PassKit<'_> {
             hdr_pass,
             hdr_eye_pass,
             eye_pipeline_kit: (whole && options.ray_tracing).then(|| OwnedPassKit::new(self)),
-            dry_shading: super::dry::DryShading::new(self.scene, self.msaa, format, options),
+            dry_shading,
             sky_mirror_pipeline,
             reflection_pass,
         }

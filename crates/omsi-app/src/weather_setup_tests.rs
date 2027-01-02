@@ -140,3 +140,24 @@ fn weather_seed_flag_is_parsed_without_changing_default() {
     let random = Args::try_parse_from(["openomsi", "--weather-seed", "random"]).unwrap();
     assert_eq!(random.weather_seed.as_deref(), Some("random"));
 }
+
+#[test]
+fn only_a_known_dry_weather_starts_dry() {
+    let of = |w: &str| starts_dry(&Args::try_parse_from(["openomsi", "--weather", w]).unwrap());
+    for unknown in ["tomorrow", "cycle", "metar:EDDB", "METAR:EDDB"] {
+        assert!(!of(unknown), "{unknown}");
+    }
+    let clear = omsi_content::weather::Weather::default();
+    assert!(is_dry(&clear, 0.0));
+    assert!(!is_dry(&clear, 0.1));
+    let with = |change: fn(&mut omsi_content::weather::Weather)| {
+        let mut w = clear.clone();
+        change(&mut w);
+        is_dry(&w, 0.0)
+    };
+    assert!(!with(|w| w.precip = vec![1.0, 80.0]));
+    assert!(!with(|w| w.precip = vec![2.0, 80.0]));
+    assert!(!with(|w| w.ground_wet[0] = 100.0));
+    assert!(!with(|w| w.snow = true));
+    assert!(!with(|w| w.snow_lying = Some((0.3, 0.0))));
+}
