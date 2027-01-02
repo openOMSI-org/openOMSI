@@ -192,6 +192,20 @@ fn rebuild_preserves_active_renderer_mode_and_device_formats() {
     );
 }
 #[test]
+fn a_window_whose_render_options_did_not_change_is_not_rebuilt() {
+    let settings = crate::settings::Settings::from_text("");
+    let session = crate::startup::SessionSettings::default();
+    let active = omsi_render::RenderOptions {
+        in_window: true,
+        ..session.render_options(&settings)
+    };
+    assert_eq!(
+        session_graphics_options(&session, &settings, active),
+        active
+    );
+}
+
+#[test]
 fn classic_texture_policy_stays_fixed_until_restart() {
     let settings = crate::settings::Settings::from_text("graphics=vanilla\n");
     let classic = crate::startup::SessionSettings {
