@@ -405,7 +405,7 @@ mod tests {
         ];
         let mut out = Vec::new();
         let mut pad_buttons = Vec::new();
-        super::push_xinput_edges(
+        super::xinput_pads::push_xinput_edges(
             &gilrs_edges,
             "Xbox One Game Controller",
             xinput_edges,
@@ -426,6 +426,27 @@ mod tests {
                 false
             )]
         );
+    }
+
+    #[test]
+    fn a_pad_heard_through_xinput_keeps_its_system_entry() {
+        let mut twins = super::silent_twin::SilentTwins::default();
+        let (mut out, mut pad_buttons) = (Vec::new(), Vec::new());
+        for _ in 0..3 {
+            for down in [true, false] {
+                let update = (0, "Pad".to_string(), vec![(gilrs::Button::South, 0, down)]);
+                assert!(!twins.button("pad", down));
+                super::xinput_pads::push_xinput_updates(
+                    vec![update],
+                    &mut twins,
+                    &[],
+                    &mut out,
+                    &mut pad_buttons,
+                );
+            }
+        }
+        assert!(!twins.is_used(|| "pad".into()));
+        assert_eq!(out.len(), 6);
     }
 
     #[test]

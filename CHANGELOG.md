@@ -1094,6 +1094,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Joining a room on another map while you drive works**: the game closed with an error because its notes still
+  used pictures of the map before, and the bus you drove could not be loaded on the new map.
+- **Less graphics memory is kept after a change of map or bus**: what the mirrors had last shown held the
+  old map's or the old bus's models and textures on the graphics card.
+- **The picture on Android no longer stays frozen after a moment**: on some phones the system let the game's picture
+  go and refused the next one once, and the game never asked again.
+- **Some Bluetooth gamepads answer again on Windows**: Windows lists them twice and the entry the game used stayed
+  silent. After three presses of any button the game now takes the other entry (#5667).
+- **Nobody gets in through the windscreen**: when you stopped short of the people waiting, they walked straight to
+  the door through the front of the bus. They go round its corner now.
+- **Trips that carry passengers are no longer called *Depot run***: on maps that give their trips no line number,
+  the launcher took every trip for a run without passengers and a random duty never chose one.
 - AI cars and buses no longer tremble ahead of the bus when the frame rate is low or uneven (#5863).
 - **Sounds no longer flutter while you drive**: on Berlin-Spandau and other maps in world coordinates the horn, the stop
   bell and everything else near you jumped to and fro, most of all with 3D sound on headphones (#5811).
