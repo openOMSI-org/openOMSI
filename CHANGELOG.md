@@ -23,6 +23,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   whole town now share a limit on the sparks in the air, and the far bursts get thinner first. *Automatic* shows all
   of them in Enhanced on a computer and fewer otherwise. The bangs are heard in every case, and chimneys, fountains
   and flames are left alone.
+- **The first start in Enhanced is shorter in dry weather**: the game first compiles the shaders that dry weather needs,
+  and the others while you drive. Should rain or snow begin within about a minute of that very first start, the ground stays
+  dry until its shaders are there.
+- **No pause when a host's vehicles appear**: joining an online session, the cars' pictures are read beside the game, and
+  the cars come in a few at a time instead of all in one picture.
 - **Nights in Enhanced graphics draw faster**: the light of the lamps in mist and rain costs the graphics card less,
   and the road no longer works through headlights that point away from it. The picture stays the same.
 - **Misted windows can be switched off**: *Options → Weather & effects → Misted windows*. Off, the glass of your
