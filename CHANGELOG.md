@@ -1097,6 +1097,23 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   driver's seat (#5834).
 - After you take over an AI bus its indicators, lights, wipers and doors follow your switches (#5830).
 - A bus of your depot chosen in *Place a vehicle* stands beside the one you drive instead of taking its place (#5822).
+- **Another player's bus is read once for all its paints**: many players in the same bus with different paints take
+  less memory and load sooner.
+- **Online play shares its places more fairly**: a slow upload no longer keeps other players' bus transfers waiting,
+  and connections that never join no longer fill a server's web port or the relay.
+- **Players from one address no longer take every loading place of a server**: at most six of the eight, and the next
+  ones wait and come in by themselves.
+- One player's displays no longer keep the other players' displays from showing.
+- A player's name can no longer look like the game's own lines in the chat.
+- A server's admin gives the password again after their game was started again or lost the connection.
+- A public server that restarts stays in the server list.
+- Signing out a device also stops its open friends connection.
+- Dedicated servers: files of buses that were never sent completely are removed, at most 2000 buses wait for approval,
+  the log notes a player's own teleports once in 10 minutes, and a tool on the server's own machine still reads the
+  status and the admin API when the web port is full.
+- **Applying graphics settings no longer keeps video memory** (Windows, Vulkan): each *Apply now* held 25 MB more at
+  1360x768 and 51 MB at 1920x1080 until the game was closed. An apply that changes nothing in the renderer is now
+  done at once, without a loading picture.
 - **AI cars turning into your road no longer stop half way and then pull out in front of you**: they go in one
   go or let your bus by.
 - **Cars no longer back up behind your bus at a stop**: one close behind it rolled back four metres after

@@ -615,18 +615,7 @@ impl App {
                         crate::platform::exit(event_loop);
                         return true;
                     }
-                    if let (Some(window), Some(surface), Some(renderer)) = (
-                        self.window.as_ref(),
-                        self.gfx.surface.as_mut(),
-                        self.renderer.as_ref(),
-                    ) {
-                        let size = crate::platform::surface_size(window);
-                        if (surface.config.width, surface.config.height)
-                            != (size.width, size.height)
-                        {
-                            surface.resize(renderer, size.width, size.height);
-                        }
-                    }
+                    self.fit_surface_to_window();
                     if build.surface_owed {
                         self.resumed_impl(event_loop);
                     }

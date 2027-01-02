@@ -7,6 +7,9 @@ use std::sync::Weak;
 
 /// Garbage a small page may gather before it is looked for.
 const LEAST: usize = 256;
+const LOOK_AFTER: usize = 64 << 20;
+/// Above the size at which the game starts a page again (`PAGE_LIMIT` of `omsi-sim`).
+const HELD_LIMIT: usize = 128 << 20;
 
 pub(crate) enum Made {
     Scope(Weak<Mutex<Scope>>),
@@ -52,6 +55,8 @@ pub(crate) struct Heap {
     pub(crate) made: Vec<Made>,
     made_limit: usize,
     node_limit: usize,
+    /// Bytes built since the page was last looked at as a whole.
+    grown: usize,
 }
 
 impl Heap {
@@ -127,6 +132,10 @@ fn text_bytes(v: &Val) -> usize {
     }
 }
 
+pub(crate) fn list_bytes(a: &[Val]) -> usize {
+    size_of_val(a) + a.iter().map(text_bytes).sum::<usize>()
+}
+
 fn map_bytes(m: &HashMap<String, Val>) -> usize {
     m.capacity() * size_of::<(String, Val)>()
         + m.iter()
@@ -137,10 +146,21 @@ fn map_bytes(m: &HashMap<String, Val>) -> usize {
 impl Interp {
     /// Call it only while no script runs: what a running one holds is not looked at.
     pub(crate) fn tidy(&mut self) {
-        if self.heap.made.len() >= self.heap.made_limit.max(LEAST)
+        self.heap.grown += std::mem::take(&mut self.built);
+        self.copied = 0;
+        let look = self.heap.grown >= LOOK_AFTER;
+        if look
+            || self.heap.made.len() >= self.heap.made_limit.max(LEAST)
             || self.dom.used() >= self.heap.node_limit.max(LEAST)
         {
-            self.collect();
+            let held = self.collect();
+            if look {
+                self.heap.grown = 0;
+            }
+            if held > HELD_LIMIT && !self.full {
+                self.full = true;
+                log::warn!("htmltexture: the page holds too much, its scripts are stopped");
+            }
         }
     }
 
@@ -180,7 +200,8 @@ impl Interp {
         r
     }
 
-    pub(crate) fn collect(&mut self) {
+    /// Gives back the bytes that are left.
+    pub(crate) fn collect(&mut self) -> usize {
         let r = self.reach();
         let mut kept = HashSet::new();
         self.heap.made.retain(|m| {
@@ -194,6 +215,7 @@ impl Interp {
         self.handlers.retain(|(i, _), _| !gone.contains(i));
         self.heap.made_limit = self.heap.made.len() * 2;
         self.heap.node_limit = self.dom.used() * 2;
+        r.bytes + self.dom.bytes()
     }
 }
 

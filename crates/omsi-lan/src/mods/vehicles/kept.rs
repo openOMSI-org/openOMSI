@@ -2,6 +2,7 @@
 //! committed under the fingerprint worked out here, served, waited for and mounted.
 
 use super::*;
+use std::net::IpAddr;
 
 // (what the rest of the game asks, of the game's own store)
 
@@ -81,15 +82,25 @@ pub(crate) fn forget_served() {
 }
 
 pub(in crate::mods) fn missing_pieces(e: &Entry) -> Vec<u64> {
-    buses().missing_pieces(e)
+    buses().missing_pieces(e, None)
+}
+
+/// `missing_pieces` for the player at `from`, who sends them.
+pub(in crate::mods) fn missing_pieces_of(e: &Entry, from: Option<IpAddr>) -> Vec<u64> {
+    buses().missing_pieces(e, from)
 }
 
 pub(in crate::mods) fn put_piece(e: &Entry, i: u64, data: &[u8]) -> Result<bool, String> {
     buses().put_piece(e, i, data)
 }
 
-pub(in crate::mods) fn put_piece_sent(e: &Entry, i: u64, data: &[u8]) -> Result<bool, String> {
-    buses().put_piece_sent(e, i, data)
+pub(in crate::mods) fn put_piece_sent(
+    e: &Entry,
+    i: u64,
+    data: &[u8],
+    from: Option<IpAddr>,
+) -> Result<bool, String> {
+    buses().put_piece_sent(e, i, data, from)
 }
 
 pub(in crate::mods) fn commit(m: VehicleManifest) -> Result<(String, bool), String> {
@@ -145,6 +156,11 @@ pub(super) const SERVED_BYTES: usize = 512 << 20;
 /// A file served last that nobody has asked for this long is let go (`forget_served`): a
 /// bus is fetched piece after piece, seconds apart at most.
 pub(super) const SERVED_IDLE: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Refused files remembered at most: each is refused again when it is sent again.
+pub(super) const MOST_WITHHELD: usize = 10_000;
+/// Files whose pieces are kept by sender; with more of them every file's are.
+const MOST_MIXED: usize = 65_536;
 
 pub(super) const ANNOUNCE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -244,6 +260,7 @@ impl Buses {
         let mut opened = Vehicles {
             store,
             words: approval::Words::read(&vdir),
+            loose: waiting::Loose::read(&vdir),
             dir: vdir,
             manifests: found.into_iter().map(|(_, fp, m)| (fp, m)).collect(),
             sizes,
@@ -312,6 +329,15 @@ impl Buses {
     /// it - never with another file in its place - and it is not asked for again.
     pub(super) fn withhold(&self, e: &Entry, why: &str) {
         if let Some(v) = self.lock().as_mut() {
+            if v.withheld.len() >= MOST_WITHHELD {
+                let leases = self.leases();
+                let sent_now =
+                    |k: &&String| k.split('.').next().is_some_and(|s| leases.contains_key(s));
+                let old = v.withheld.keys().find(|k| !sent_now(k)).cloned();
+                if let Some(old) = old.or_else(|| v.withheld.keys().next().cloned()) {
+                    v.withheld.remove(&old);
+                }
+            }
             v.withheld.insert(held_key(e), why.to_string());
         }
     }
@@ -354,6 +380,11 @@ impl Buses {
         // the whole write. The write goes to a file of its own and is renamed into place.)
         let store = self.lock().as_ref().ok_or("no store")?.store.clone();
         store.put(e, data).map_err(|x| x.to_string())?;
+        if unused_for == SENT_MAKES_ROOM_OF {
+            if let Some(v) = self.lock().as_mut() {
+                v.loose.add(e);
+            }
+        }
         // (not served by its SHA-256 yet: a file comes into `sizes` only with a bus that
         // passed `guard` (`commit`) - a protected file sent without DONE, or before it, was
         // fetched back with BLOB or PIECE)
@@ -437,8 +468,25 @@ impl Buses {
         (files, bytes)
     }
 
+    fn mixed(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.mixed.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What the pieces of `e` are kept under: its SHA-256, so what one player sent of it is not
+    /// sent again by another - and the sender's address too once pieces of several players made
+    /// another file (`finish`).
+    fn pieces_of(&self, e: &Entry, from: Option<IpAddr>) -> String {
+        let sha = e.sha256.to_ascii_lowercase();
+        let mixed = self.mixed();
+        match from {
+            Some(ip) if mixed.len() >= MOST_MIXED || mixed.contains(&sha) => format!("{sha}@{ip}"),
+            _ => sha,
+        }
+    }
+
     /// The pieces of `e` not here (`pieces`): none when the file is kept whole.
-    pub(super) fn missing_pieces(&self, e: &Entry) -> Vec<u64> {
+    pub(super) fn missing_pieces(&self, e: &Entry, from: Option<IpAddr>) -> Vec<u64> {
+        let of = self.pieces_of(e, from);
         let g = self.lock();
         let Some(v) = g.as_ref() else {
             return (0..pieces::count(e.size)).collect();
@@ -448,7 +496,7 @@ impl Buses {
         }
         let count = pieces::count(e.size);
         let missing: Vec<u64> = (0..count)
-            .filter(|i| !v.store.has_piece(&e.sha256, *i, pieces::span(e.size, *i).1))
+            .filter(|i| !v.store.has_piece(&of, *i, pieces::span(e.size, *i).1))
             .collect();
         // (every piece here, the file never put together - no room for it in the budget then:
         // its last piece is asked for again, and the file is put together when it comes)
@@ -461,12 +509,18 @@ impl Buses {
     /// Keep piece `i` of `e` as it came; once every piece is here the file is checked and
     /// kept whole (`finish`). True when it is.
     pub(super) fn put_piece(&self, e: &Entry, i: u64, data: &[u8]) -> Result<bool, String> {
-        self.put_piece_making_room(e, i, data, IN_USE)
+        self.put_piece_making_room(e, i, data, IN_USE, None)
     }
 
     /// `put_piece` for a piece a player sent: room only of buses unused for a day (`put_sent`).
-    pub(super) fn put_piece_sent(&self, e: &Entry, i: u64, data: &[u8]) -> Result<bool, String> {
-        self.put_piece_making_room(e, i, data, SENT_MAKES_ROOM_OF)
+    pub(super) fn put_piece_sent(
+        &self,
+        e: &Entry,
+        i: u64,
+        data: &[u8],
+        from: Option<IpAddr>,
+    ) -> Result<bool, String> {
+        self.put_piece_making_room(e, i, data, SENT_MAKES_ROOM_OF, from)
     }
 
     pub(super) fn put_piece_making_room(
@@ -475,6 +529,7 @@ impl Buses {
         i: u64,
         data: &[u8],
         unused_for: std::time::Duration,
+        from: Option<IpAddr>,
     ) -> Result<bool, String> {
         if i >= pieces::count(e.size) || data.len() as u64 != pieces::span(e.size, i).1 {
             return Err(format!("{}: not a piece of it", e.path));
@@ -482,18 +537,21 @@ impl Buses {
         // (a piece takes room as a file does: pieces of files never finished filled the disk)
         self.make_room(data.len() as u64, unused_for)?;
         let store = self.lock().as_ref().ok_or("no store")?.store.clone();
+        let of = self.pieces_of(e, from);
         store
-            .put_piece(&e.sha256, i, data)
+            .put_piece(&of, i, data)
             .map_err(|x| format!("{}: {x}", e.path))?;
-        self.finish(e, unused_for)
+        self.finish(e, unused_for, &of)
     }
 
-    /// `e` put together from its pieces, if they are all here: checked (its SHA-256, no
-    /// program, what it says it is), kept whole, its pieces gone. True when it is kept.
+    /// `e` put together from its pieces (kept under `of`), if they are all here: checked (its
+    /// SHA-256, no program, what it says it is), kept whole, its pieces gone. True when it is
+    /// kept.
     pub(super) fn finish(
         &self,
         e: &Entry,
         unused_for: std::time::Duration,
+        of: &str,
     ) -> Result<bool, String> {
         let _one = self.finishing.lock().unwrap_or_else(|x| x.into_inner());
         let count = pieces::count(e.size);
@@ -503,7 +561,7 @@ impl Buses {
             if store.has(e).is_some() {
                 return Ok(true);
             }
-            if (0..count).any(|i| !store.has_piece(&e.sha256, i, pieces::span(e.size, i).1)) {
+            if (0..count).any(|i| !store.has_piece(of, i, pieces::span(e.size, i).1)) {
                 return Ok(false);
             }
             // (the whole file in memory while it is checked and kept: held against the
@@ -517,7 +575,7 @@ impl Buses {
             for i in 0..count {
                 data.extend(
                     store
-                        .piece(&e.sha256, i, pieces::span(e.size, i).1)
+                        .piece(of, i, pieces::span(e.size, i).1)
                         .map_err(|x| format!("{}: {x}", e.path))?,
                 );
             }
@@ -526,11 +584,15 @@ impl Buses {
         let (data, _held) = data;
         let drop_pieces = || {
             if let Some(v) = self.lock().as_ref() {
-                v.store.remove_pieces(&e.sha256, count);
+                v.store.remove_pieces(of, count);
             }
         };
         if crate::mods::sha256_of(&data) != e.sha256 {
             drop_pieces();
+            let mut mixed = self.mixed();
+            if mixed.len() < MOST_MIXED {
+                mixed.insert(e.sha256.to_ascii_lowercase());
+            }
             return Err(format!("{}: not the file the list names", e.path));
         }
         // (refused for what it is: the bus goes on without it - `withhold`)
@@ -542,6 +604,7 @@ impl Buses {
         }
         self.put_making_room(e, &data, unused_for)?;
         drop_pieces();
+        self.mixed().remove(&e.sha256.to_ascii_lowercase());
         Ok(true)
     }
 
